@@ -78,7 +78,10 @@ state to an otherwise clean profile is enough to break it:
   `tests/parallel/test_processor_thread_safety.py`) make the forked children
   sit asleep forever, consuming no CPU. mutmut's own per-mutant timeout never
   fires because the child never starts. The driver imposes a per-profile
-  wall-clock `--timeout` and reaps the strays.
+  wall-clock `--timeout`, reaps the strays, and retries the profile once,
+  printing the tail of mutmut's output for each hang. Two hangs in a row fail
+  the run. The nightly on `ubuntu-latest` has hit this too, intermittently, in
+  the `parallel` profile.
 
 Both are why profiles are one module with its own test files, rather than one
 profile per package. Grouping three optimization modules with the whole

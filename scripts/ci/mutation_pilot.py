@@ -68,6 +68,11 @@ BASE_PYTEST_ARGS = ["--no-cov", "-p", "no:randomly", "-p", "no:cacheprovider"]
 #: a wedged export cannot hang the nightly the way a wedged run would.
 EXPORT_TIMEOUT = 300
 
+#: Attempts per profile when `mutmut run` hangs. The deadlock is intermittent
+#: (the same commit passes most nights), so one fresh attempt usually clears
+#: it; a second hang still fails the run.
+HANG_ATTEMPTS = 2
+
 
 def current_platform() -> str:
     """Return the running platform as a ``sys.platform`` string.
@@ -226,29 +231,9 @@ def write_config(profile: Profile) -> None:
 
 def run_profile(profile: Profile, max_children: int, timeout: int) -> dict[str, int]:
     """Run mutmut for *profile* and return its raw stats."""
-    shutil.rmtree(MUTANTS_DIR, ignore_errors=True)
     write_config(profile)
     try:
-        try:
-            run = subprocess.run(
-                [sys.executable, "-m", "mutmut", "run", "--max-children", str(max_children)],
-                cwd=REPO_ROOT,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-            )
-        except subprocess.TimeoutExpired:
-            # mutmut forks per mutant, and a fork taken while the parent holds
-            # a lock in a thread can deadlock: the children sit in sleep with
-            # no CPU and mutmut's own per-mutant timeout never fires because
-            # the child never starts running. Observed intermittently on
-            # thread-heavy test files. Fail loudly rather than let a nightly
-            # job hang until the runner is reaped.
-            _kill_stragglers()
-            raise RuntimeError(
-                f"{profile.name}: mutmut hung for >{timeout}s (deadlocked fork). "
-                "Narrow this profile's test selection."
-            ) from None
+        run = _run_mutmut(profile, max_children, timeout)
         if run.returncode not in (0, 1):  # 1 == some mutants survived
             raise RuntimeError(
                 f"mutmut run failed ({run.returncode}):\n{run.stdout[-3000:]}\n{run.stderr[-3000:]}"
@@ -277,6 +262,53 @@ def run_profile(profile: Profile, max_children: int, timeout: int) -> dict[str, 
         return json.loads(STATS_FILE.read_text(encoding="utf-8"))
     finally:
         SETUP_CFG.unlink(missing_ok=True)
+
+
+def _run_mutmut(
+    profile: Profile, max_children: int, timeout: int
+) -> subprocess.CompletedProcess[str]:
+    """Run ``mutmut run``, retrying when it hangs.
+
+    mutmut forks per mutant, and a fork taken while the parent holds a lock in
+    a thread can deadlock: the children sit in sleep with no CPU and mutmut's
+    own per-mutant timeout never fires because the child never starts running.
+    Observed intermittently on thread-heavy test files. Each hang prints the
+    tail of what mutmut had written, and the last one raises rather than let a
+    nightly job hang until the runner is reaped.
+    """
+    for attempt in range(1, HANG_ATTEMPTS + 1):
+        shutil.rmtree(MUTANTS_DIR, ignore_errors=True)
+        try:
+            return subprocess.run(
+                [sys.executable, "-m", "mutmut", "run", "--max-children", str(max_children)],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                # Piped output is block-buffered, so a killed run would lose
+                # the progress lines the hang report below is there to show.
+                env={**os.environ, "PYTHONUNBUFFERED": "1"},
+            )
+        except subprocess.TimeoutExpired as exc:
+            _kill_stragglers()
+            print(
+                f"   {profile.name}: mutmut hung for >{timeout}s "
+                f"(attempt {attempt}/{HANG_ATTEMPTS})\n"
+                f"stdout tail:\n{_tail(exc.stdout)}\nstderr tail:\n{_tail(exc.stderr)}",
+                file=sys.stderr,
+                flush=True,
+            )
+    raise RuntimeError(
+        f"{profile.name}: mutmut hung for >{timeout}s on all {HANG_ATTEMPTS} attempts "
+        "(deadlocked fork). Narrow this profile's test selection."
+    )
+
+
+def _tail(output: bytes | str | None, limit: int = 3000) -> str:
+    """Return the end of a partial stream; a timed-out run hands back bytes."""
+    if isinstance(output, bytes):
+        output = output.decode("utf-8", errors="replace")
+    return (output or "")[-limit:]
 
 
 def _kill_stragglers() -> None:
@@ -313,6 +345,12 @@ def score_of(stats: dict[str, int]) -> float | None:
     if not decided:
         return None
     return killed / decided * 100
+
+
+def _write_report(path: Path | None, report: dict[str, dict]) -> None:
+    """Save the report so far, so a cancelled job keeps the finished profiles."""
+    if path:
+        path.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
 
 
 def _print_profile_list() -> None:
@@ -390,6 +428,7 @@ def main() -> int:
                 "floor": profile.floor,
                 "error": str(exc),
             }
+            _write_report(args.report, report)
             continue
 
         # A segfault is a broken harness, not a surviving mutant. Reporting a
@@ -399,6 +438,7 @@ def main() -> int:
 
         score = score_of(stats)
         report[profile.name] = {"stats": stats, "score": score, "floor": profile.floor}
+        _write_report(args.report, report)
         shown = "n/a" if score is None else f"{score:.1f}%"
         print(
             f"   killed {stats.get('killed', 0):4d}  survived {stats.get('survived', 0):4d}"
@@ -418,7 +458,7 @@ def main() -> int:
                 failures.append(f"{profile.name}: {score:.1f}% below floor {profile.floor:.0f}%")
 
     if args.report:
-        args.report.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
+        _write_report(args.report, report)
         print(f"\nwrote {args.report}")
 
     if failures:

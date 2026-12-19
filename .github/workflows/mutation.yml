@@ -30,8 +30,9 @@ jobs:
     runs-on: ubuntu-latest
     # Generous: a profile is a full mutant sweep, and the point of the nightly
     # slot is that it can take its time. Kept finite so a hung fork cannot burn
-    # a runner indefinitely.
-    timeout-minutes: 90
+    # a runner indefinitely. A hung profile gets 30 minutes and one retry, so
+    # this leaves room for two profiles to hang twice each.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
