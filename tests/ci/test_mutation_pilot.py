@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -375,3 +376,59 @@ class TestPlatformScopedBlocking:
             "tests/parallel/test_concurrency_fixes.py",
         }.issubset(by_name["parallel"].tests)
         assert "tests/core/test_audio_video_integration.py" in by_name["organizer"].tests
+
+
+@pytest.mark.ci
+@pytest.mark.unit
+class TestHangRetry:
+    """A deadlocked fork is intermittent: retry once, and keep the evidence."""
+
+    def _stub(self, monkeypatch, tmp_path, run_outcomes):
+        """Run `run_profile` with scripted `mutmut run` outcomes."""
+        stats_file = tmp_path / "stats.json"
+        monkeypatch.setattr(mutation_pilot, "MUTANTS_DIR", tmp_path / "mutants")
+        monkeypatch.setattr(mutation_pilot, "SETUP_CFG", tmp_path / "setup.cfg")
+        monkeypatch.setattr(mutation_pilot, "STATS_FILE", stats_file)
+        reaped: list[bool] = []
+        monkeypatch.setattr(mutation_pilot, "_kill_stragglers", lambda: reaped.append(True))
+        outcomes = iter(run_outcomes)
+        commands: list[str] = []
+
+        def fake_run(cmd, **kwargs):
+            commands.append(cmd[3])
+            if cmd[3] == "run":
+                assert kwargs["env"]["PYTHONUNBUFFERED"] == "1", "hang output would be lost"
+                outcome = next(outcomes)
+                if outcome == "hang":
+                    raise subprocess.TimeoutExpired(
+                        cmd, kwargs["timeout"], output=b"running mutant 7", stderr=None
+                    )
+            else:
+                stats_file.write_text('{"killed": 3, "survived": 1}', encoding="utf-8")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        monkeypatch.setattr(mutation_pilot.subprocess, "run", fake_run)
+        profile = mutation_pilot.Profile(name="wedge", only_mutate=["*"], tests=["t"])
+        return profile, commands, reaped
+
+    def test_one_hang_is_retried_and_scores(self, monkeypatch, tmp_path, capsys) -> None:
+        profile, commands, reaped = self._stub(monkeypatch, tmp_path, ["hang", "ok"])
+
+        stats = mutation_pilot.run_profile(profile, 4, 5)
+
+        assert stats == {"killed": 3, "survived": 1}
+        assert commands == ["run", "run", "export-cicd-stats"]
+        assert reaped == [True]
+        err = capsys.readouterr().err
+        assert "attempt 1/2" in err
+        assert "running mutant 7" in err
+
+    def test_two_hangs_still_fail(self, monkeypatch, tmp_path) -> None:
+        profile, commands, reaped = self._stub(monkeypatch, tmp_path, ["hang", "hang"])
+
+        with pytest.raises(RuntimeError, match=r"wedge: mutmut hung for >5s on all 2 attempts"):
+            mutation_pilot.run_profile(profile, 4, 5)
+
+        assert commands == ["run", "run"]
+        assert reaped == [True, True]
+        assert not (tmp_path / "setup.cfg").exists()
