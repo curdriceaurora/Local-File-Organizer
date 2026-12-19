@@ -432,3 +432,29 @@ class TestHangRetry:
         assert commands == ["run", "run"]
         assert reaped == [True, True]
         assert not (tmp_path / "setup.cfg").exists()
+
+    def test_report_is_saved_before_the_next_profile_starts(self, monkeypatch, tmp_path) -> None:
+        """A job cancelled mid-run must still upload the finished profiles."""
+        report = tmp_path / "report.json"
+        saved_so_far: list[list[str]] = []
+
+        def fake_run(profile, max_children, timeout):
+            saved = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
+            saved_so_far.append(sorted(saved))
+            if profile.name == "a-wedged":
+                raise RuntimeError("hung")
+            return {"killed": 9, "survived": 1, "no_tests": 0, "segfault": 0}
+
+        monkeypatch.setattr(mutation_pilot, "run_profile", fake_run)
+        monkeypatch.setattr(
+            mutation_pilot,
+            "PROFILES",
+            tuple(
+                mutation_pilot.Profile(name=name, only_mutate=["*"], tests=["t"])
+                for name in ("a-wedged", "b-healthy", "c-last")
+            ),
+        )
+        monkeypatch.setattr(sys, "argv", ["mutation_pilot.py", "--report", str(report)])
+
+        assert mutation_pilot.main() == 1
+        assert saved_so_far == [[], ["a-wedged"], ["a-wedged", "b-healthy"]]

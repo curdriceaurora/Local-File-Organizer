@@ -347,6 +347,12 @@ def score_of(stats: dict[str, int]) -> float | None:
     return killed / decided * 100
 
 
+def _write_report(path: Path | None, report: dict[str, dict]) -> None:
+    """Save the report so far, so a cancelled job keeps the finished profiles."""
+    if path:
+        path.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
+
+
 def _print_profile_list() -> None:
     """Print each profile with its floor and where it is blocked."""
     for p in PROFILES:
@@ -422,6 +428,7 @@ def main() -> int:
                 "floor": profile.floor,
                 "error": str(exc),
             }
+            _write_report(args.report, report)
             continue
 
         # A segfault is a broken harness, not a surviving mutant. Reporting a
@@ -431,6 +438,7 @@ def main() -> int:
 
         score = score_of(stats)
         report[profile.name] = {"stats": stats, "score": score, "floor": profile.floor}
+        _write_report(args.report, report)
         shown = "n/a" if score is None else f"{score:.1f}%"
         print(
             f"   killed {stats.get('killed', 0):4d}  survived {stats.get('survived', 0):4d}"
@@ -450,7 +458,7 @@ def main() -> int:
                 failures.append(f"{profile.name}: {score:.1f}% below floor {profile.floor:.0f}%")
 
     if args.report:
-        args.report.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
+        _write_report(args.report, report)
         print(f"\nwrote {args.report}")
 
     if failures:
