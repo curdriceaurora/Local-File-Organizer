@@ -148,7 +148,7 @@ def detect_capabilities(
 ) -> CapabilitiesResponse:
     """Detect system hardware and AI backend capabilities."""
     wizard = SetupWizard(mode=WizardMode.QUICK_START)
-    capabilities = wizard.detect_capabilities()
+    capabilities = wizard.detect_capabilities(probe_endpoint=False)
 
     hardware_info = HardwareInfo(
         total_ram_gb=capabilities.hardware.ram_gb,

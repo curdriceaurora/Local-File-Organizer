@@ -149,6 +149,7 @@ class TestSetupCapabilities:
         with patch.object(SetupWizard, "detect_capabilities") as mock_detect:
             mock_detect.return_value = self._make_mock_capabilities()
             r = setup_client.get("/setup/capabilities")
+        mock_detect.assert_called_once_with(probe_endpoint=False)
         assert r.status_code == 200
 
     def test_capabilities_response_has_hardware_ollama_models(

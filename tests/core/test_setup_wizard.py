@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import Mock, patch
 
+import pytest
+
 from file_organizer.config.schema import AppConfig
 from file_organizer.core.backend_detector import EndpointStatus, InstalledModel, OllamaStatus
 from file_organizer.core.hardware_profile import GpuType, HardwareProfile
@@ -697,7 +699,7 @@ class TestWizardResult:
 class TestEnvProvider:
     """Setup honors FO_PROVIDER instead of requiring Ollama."""
 
-    def _detect(self, monkeypatch, endpoint):
+    def _detect(self, monkeypatch, endpoint, *, probe_endpoint=True):
         monkeypatch.setenv("FO_PROVIDER", "openai")
         monkeypatch.setenv("FO_OPENAI_BASE_URL", "http://lm.local:1234/v1")
         monkeypatch.setenv("FO_OPENAI_MODEL", "qwen3-14b-mlx")
@@ -715,7 +717,7 @@ class TestEnvProvider:
                 "file_organizer.core.setup_wizard.detect_openai_endpoint", return_value=endpoint
             ) as mock_probe,
         ):
-            wizard.detect_capabilities()
+            wizard.detect_capabilities(probe_endpoint=probe_endpoint)
         return wizard, mock_probe
 
     def test_openai_provider_does_not_require_ollama(self, monkeypatch):
@@ -757,3 +759,33 @@ class TestEnvProvider:
 
         assert not is_valid
         assert any("qwen3-14b-mlx" in e and "other-model" in e for e in errors)
+
+    def test_empty_model_list(self, monkeypatch):
+        wizard, _ = self._detect(monkeypatch, EndpointStatus("http://lm.local", True))
+        valid, errors = wizard.validate_config(wizard.generate_config())
+        assert not valid
+        assert any("No models" in error for error in errors)
+
+    def test_inventory_skips_probe(self, monkeypatch):
+        wizard, probe = self._detect(monkeypatch, None, probe_endpoint=False)
+        probe.assert_not_called()
+        assert wizard.capabilities.endpoint_status is None
+
+    def test_env_overrides_power_user_selection(self, monkeypatch):
+        wizard, _ = self._detect(monkeypatch, None)
+        wizard.mode = WizardMode.POWER_USER
+        config = wizard.generate_config(
+            custom_settings={"text_model": "other", "framework": "ollama"}
+        )
+        assert config.models.text_model == "qwen3-14b-mlx"
+        assert config.models.framework == "openai"
+
+    @pytest.mark.parametrize("provider", ["mlx", "llama_cpp"])
+    def test_missing_local_model_path(self, monkeypatch, provider):
+        wizard, _ = self._detect(monkeypatch, None)
+        wizard.capabilities.provider = provider
+        key = f"FO_{provider.upper()}_MODEL_PATH"
+        monkeypatch.setenv(key, " ")
+        valid, errors = wizard.validate_config(wizard.generate_config())
+        assert not valid
+        assert any(key in error for error in errors)

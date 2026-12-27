@@ -181,7 +181,7 @@ class SetupWizard:
 
         logger.info("Initialized setup wizard in {} mode", mode.value)
 
-    def detect_capabilities(self) -> SystemCapabilities:
+    def detect_capabilities(self, *, probe_endpoint: bool = True) -> SystemCapabilities:
         """Detect system hardware and AI backend capabilities.
 
         Returns:
@@ -217,7 +217,7 @@ class SetupWizard:
             self.capabilities.provider = provider
             self.capabilities.provider_text_model = text_cfg.name
             self.capabilities.provider_vision_model = vision_cfg.name
-            if provider == "openai":
+            if provider == "openai" and probe_endpoint:
                 self.capabilities.endpoint_status = detect_openai_endpoint(
                     text_cfg.api_base_url,
                     text_cfg.api_key or os.environ.get("OPENAI_API_KEY", "").strip() or None,
@@ -282,8 +282,6 @@ class SetupWizard:
             device="auto",
             framework=custom_settings.get("framework", "ollama") if custom_settings else "ollama",
         )
-        _apply_env_provider(models, capabilities)
-
         # Apply custom overrides if in POWER_USER mode
         if self.mode == WizardMode.POWER_USER and custom_settings:
             if "text_model" in custom_settings:
@@ -298,6 +296,9 @@ class SetupWizard:
                 models.device = custom_settings["device"]
             if "framework" in custom_settings:
                 models.framework = custom_settings["framework"]
+
+        # Runtime environment settings take precedence over saved selections.
+        _apply_env_provider(models, capabilities)
 
         # Create base configuration
         config = AppConfig(
@@ -342,12 +343,19 @@ class SetupWizard:
             endpoint = self.capabilities.endpoint_status
             if endpoint is not None and not endpoint.reachable:
                 errors.append(f"OpenAI-compatible endpoint check failed: {endpoint.error}")
-            elif endpoint is not None and endpoint.models:
+            elif endpoint is not None and not endpoint.models:
+                errors.append(f"No models available at {endpoint.base_url}.")
+            elif endpoint is not None:
                 if config.models.text_model not in endpoint.models:
                     errors.append(
                         f"Model '{config.models.text_model}' is not served by {endpoint.base_url}. "
                         f"Available: {', '.join(endpoint.models)}"
                     )
+
+        if self.capabilities and self.capabilities.provider in ("mlx", "llama_cpp"):
+            path_var = f"FO_{self.capabilities.provider.upper()}_MODEL_PATH"
+            if not os.environ.get(path_var, "").strip():
+                errors.append(f"Set {path_var} before completing setup.")
 
         # Validate model availability
         if (

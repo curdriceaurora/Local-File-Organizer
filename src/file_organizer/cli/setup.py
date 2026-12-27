@@ -188,17 +188,6 @@ def setup_run(  # noqa: C901
         # Backend/Framework selection (FO_PROVIDER, when set, decides it)
         if uses_env_provider:
             custom_settings["framework"] = capabilities.provider
-            endpoint_models = (
-                capabilities.endpoint_status.models if capabilities.endpoint_status else []
-            )
-            if endpoint_models:
-                custom_settings["text_model"] = prompt_choice(
-                    "Select text model",
-                    endpoint_models,
-                    default=capabilities.provider_text_model
-                    if capabilities.provider_text_model in endpoint_models
-                    else endpoint_models[0],
-                )
         else:
             framework = prompt_choice(
                 "Select AI backend framework",

@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import json
 import subprocess
-import urllib.error
-import urllib.request
 from dataclasses import dataclass, field
+
+import httpx
 
 try:
     import ollama
@@ -169,31 +169,36 @@ def detect_openai_endpoint(
         EndpointStatus describing reachability and available models.
     """
     base_url = (base_url or "https://api.openai.com/v1").rstrip("/")
-    request = urllib.request.Request(f"{base_url}/models")
-    if api_key:
-        request.add_header("Authorization", f"Bearer {api_key}")
-
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        if e.code in (401, 403):
+        response = httpx.get(f"{base_url}/models", headers=headers, timeout=timeout)
+        response.raise_for_status()
+        payload = response.json()
+    except httpx.HTTPStatusError as e:
+        code = e.response.status_code
+        if code in (401, 403):
             reason = (
                 "endpoint rejected the API key"
                 if api_key
                 else "endpoint requires an API key; set FO_OPENAI_API_KEY"
             )
         else:
-            reason = f"HTTP {e.code} from {base_url}/models"
+            reason = f"HTTP {code} from {base_url}/models"
         return EndpointStatus(base_url=base_url, reachable=False, error=reason)
-    except (urllib.error.URLError, OSError, ValueError) as e:
+    except (httpx.RequestError, httpx.InvalidURL, ValueError) as e:
         reason = getattr(e, "reason", None) or e
         return EndpointStatus(
             base_url=base_url, reachable=False, error=f"cannot reach {base_url}: {reason}"
         )
 
     data = payload.get("data", []) if isinstance(payload, dict) else []
-    models = [str(m["id"]) for m in data if isinstance(m, dict) and "id" in m]
+    if not isinstance(data, list):
+        data = []
+    models = [
+        m["id"]
+        for m in data
+        if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"].strip()
+    ]
     logger.debug("OpenAI-compatible endpoint {} lists {} models", base_url, len(models))
     return EndpointStatus(base_url=base_url, reachable=True, models=models)
 

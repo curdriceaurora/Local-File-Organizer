@@ -456,3 +456,8 @@ class TestDetectOpenAIEndpoint:
         status = backend_detector.detect_openai_endpoint("http://127.0.0.1:1/v1", None, timeout=1)
         assert not status.reachable
         assert "cannot reach" in (status.error or "")
+
+    def test_malformed_url(self):
+        status = backend_detector.detect_openai_endpoint("http://[broken", None)
+        assert not status.reachable
+        assert status.error
