@@ -63,7 +63,7 @@ dependencies = [
     # whichever typer is installed — real `click` below 0.26, `typer._click`
     # at or above it. See cli/_typer_compat.py for the version-detection
     # details.
-    "typer[all]>=0.12,<0.28",
+    "typer[all]>=0.12,<0.30",
     "rich~=15.0",
     "textual~=0.50",
 
@@ -118,7 +118,7 @@ parsers = [
     # The plugin worker no longer depends on this dependency staying quiet
     # on import (see #1784), but there's no reason to leave the door open
     # to further unreviewed drift.
-    "PyMuPDF~=1.28.0",
+    "PyMuPDF~=2.3.0",
     "python-docx~=1.0",
     "openpyxl~=3.1",
     "python-pptx>=0.6.0",  # 0.x — unstable API, keep >=
@@ -152,7 +152,7 @@ dev = [
     "pytest-randomly~=4.1",
     "mypy>=1.19,<1.20",  # 1.20.x compiled build flakily INTERNAL-ERRORs (crashes on exit after clean analysis) in the lint hook, ~75% of CI runs (#1509 raised it into 1.20.x); pin below until upstream fix
     "types-PyYAML~=6.0",
-    "ruff==0.17.4",  # exact pin: CI installs via pip, not uv.lock, so ranges drift
+    "ruff==0.17.8",  # exact pin: CI installs via pip, not uv.lock, so ranges drift
     "black>=23.12,<27.0",
     "isort~=9.0",
     "pre-commit~=4.6",
@@ -222,11 +222,8 @@ dedup = [
     # round-trips. Validated continuously by the ci-extras matrix.
     "imagededup>=0.3.0",  # 0.x — unstable API, keep >=; Image similarity and duplicate detection
     "scikit-learn~=1.4",  # ML-based text similarity for deduplication
-    # 6.15.0 fixes GHSA-fwg2-594c-jp42 (unbounded runtime/memory on large CID
-    # font width ranges) and GHSA-fp3f-mc75-235c (large /ToUnicode streams).
-    # Both are resource exhaustion reachable from a malformed PDF, and this
-    # extractor runs over user-supplied files, so the floor is a real bound.
-    "pypdf>=6.15.0,<7",  # PDF text extraction fallback in dedup extractor
+    # 7.2.0 fixes GHSA-vxwm-8m4v-3m2w for user-supplied PDFs.
+    "pypdf>=7.2.0,<8",  # PDF text extraction fallback in dedup extractor
     "striprtf>=0.0.26",  # 0.x — unstable API, keep >=; RTF file text extraction in dedup extractor
 ]
 
@@ -252,7 +249,8 @@ build = [
 docs = [
     "mkdocs~=1.5",
     "mkdocs-material~=9.5",
-    "pymdown-extensions~=12.0",
+    "pymdown-extensions~=12.0; python_full_version < '3.11.5'",
+    "pymdown-extensions~=14.0; python_full_version >= '3.11.5'",
     "mkdocs-minify-plugin>=0.8.0",  # 0.x — unstable API, keep >=
     "mkdocstrings[python]>=0.24.0",  # 0.x — unstable API, keep >=
 ]
