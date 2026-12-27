@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import numpy as np
@@ -283,17 +285,21 @@ class TestBatchedPrune:
 
     def test_prune_handles_many_entries(self, tmp_path: Path) -> None:
         cache = EmbeddingCache(tmp_path / "cache.db")
-        # Insert 1200 entries directly, exceeding the batch_size=500 threshold
+        # Seed 1200 rows, exceeding the batch_size=500 threshold. Seed them in
+        # one transaction: get_or_compute() commits once per row, and 1200
+        # commits pushed this test past the 30s timeout on Windows runners.
         n_total = 1200
         n_delete = 600
-        for i in range(n_total):
-            f = tmp_path / f"file_{i}.txt"
-            f.write_text(f"content {i}")
-            cache.get_or_compute(f, compute=_dummy_compute)
+        files = [tmp_path / f"file_{i}.txt" for i in range(n_total)]
+        with closing(sqlite3.connect(tmp_path / "cache.db")) as conn, conn:
+            conn.executemany(
+                "INSERT INTO embeddings VALUES (?, ?, 'tfidf', 0.0, '')",
+                [(str(f.resolve()), b"") for f in files],
+            )
 
-        # Delete 600 of the files
-        for i in range(n_delete):
-            (tmp_path / f"file_{i}.txt").unlink()
+        # Only every other row gets a file, so stale rows span every batch
+        for f in files[1::2]:
+            f.write_text("kept")
 
         pruned = cache.prune()
         assert pruned == n_delete
