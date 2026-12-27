@@ -1,189 +1,94 @@
-# Replicating CI Locally (No GitHub-Hosted Runners)
+# Local CI on macOS
 
-Goal: reproduce the checks currently run by `.github/workflows/ci.yml`,
-`ci-full.yml`, and `build.yml` without paying for GitHub-hosted runner minutes.
+Run [the Mac checks](scripts/check-macos.sh) from a trusted checkout before
+merging a change that affects macOS. GitHub runs the Linux and Windows checks
+on their usual triggers. Only a release tag matching `v*` or a manual run of
+[macOS compatibility](.github/workflows/macos.yml) requests hosted Mac runners.
 
-## Key facts that shape the plan
+## Quick start
 
-- Every *check* uses open-source tooling (ruff, mypy, pytest, deptry, interrogate,
-  pymarkdown, playwright, pyinstaller). Nothing requires GitHub's hosted infra.
-- The only GitHub-specific glue is orchestration: matrix, test sharding,
-  `upload`/`download-artifact`, Codecov, `GITHUB_TOKEN`, and the PR-comment steps.
-  None of that is part of the actual validation.
-- Cross-OS testing is the one thing that genuinely needs that OS:
-  Linux replicates anywhere, macOS replicates on your Mac, Windows needs Windows.
-- `act` only runs Linux containers — it cannot reproduce the macOS or Windows legs.
-
-## Strategy: three layers
-
-1. **Linux + macOS**: run natively in local scripts (fast daily feedback).
-2. **Windows**: register a real Windows box (or VM) as a **free self-hosted runner**.
-3. **Branch protection**: adjust required checks so merges aren't blocked forever.
-
----
-
-## Phase 0 — One-time environment setup (Mac)
+Use an Apple Silicon Mac with Git and [uv](https://docs.astral.sh/uv/).
+Install Xcode Command Line Tools and CMake for native builds. The first run
+downloads Python and dependencies. Allow extra time and disk space for the
+media, scientific and machine learning packages.
 
 ```bash
-cd /path/to/Local-File-Organizer
-
-# Primary interpreter matches the test jobs (3.11 for PR suite, 3.12 for cross-platform).
-python3.11 -m venv .venv && source .venv/bin/activate
-pip install --upgrade pip
-pip install -e ".[dev,search]" pre-commit
-pip install "pytest-asyncio>=0.23.0" faker
-
-# NLTK corpora the test suite imports at runtime
-python -c "import nltk; [nltk.download(p, quiet=True) for p in ('stopwords','punkt','punkt_tab','wordnet')]"
-
-# Only needed if you run the Playwright E2E job locally
-python -m playwright install --with-deps chromium firefox webkit
+git status --short
+git rev-parse HEAD
+./scripts/check-macos.sh all
 ```
 
-If you want true matrix parity (py3.11 **and** 3.12), install both with `pyenv` or
-`uv` and run the suite under each.
+The script tests **committed HEAD**. Commit the changes you intend to test
+first. The command stops if the script itself differs from HEAD. It prints
+the commit SHA, macOS version and architecture, creates a
+detached temporary worktree, and installs each check into a fresh virtual
+environment. It cleans up on exit. Your checkout and active environment stay
+in place. A worktree does not sandbox code. Review changes before running
+someone else's branch locally.
 
----
+## Choose a check
 
-## Phase 1 — Linux jobs (`ci.yml`) as a local script
+| When | Command | Coverage |
+|---|---|---|
+| Routine development | `./scripts/check-macos.sh smoke` | Python 3.12 with dev and search dependencies, running tests marked `ci or smoke` |
+| Before merging Mac-sensitive changes | `./scripts/check-macos.sh all` | Smoke plus the five Python 3.14 extras |
+| Dependency or packaging changes | `./scripts/check-macos.sh extras` | Install MLX, audio, video, scientific and dedup separately and import the package |
+| Retry one extra | `./scripts/check-macos.sh video 3.13` | One isolated install and import on the selected Python |
+| Native extensions or Python compatibility | `./scripts/check-macos.sh deep 3.14` | Native probes, NumPy-sensitive suites and a PyInstaller executable |
+| Weekly compatibility sweep or release candidate | `./scripts/check-macos.sh full` | All seven combinations in the hosted release matrix |
 
-Create `scripts/local-ci.sh` that runs each job in order. Job → command mapping:
+`full` runs smoke on 3.12, extras on 3.12, 3.13 and 3.14, and deep probes on
+3.11, 3.13 and 3.14. The deep probes build llama.cpp and can take considerably
+longer than the routine checks. Run the weekly sweep on demand. No background
+service or persistent self-hosted runner is required.
 
-| CI job | Local command |
-|---|---|
-| `lint` | `pre-commit run --all-files` |
-| `unused-deps` | `deptry src/` |
-| `type-check` | `mypy src/file_organizer/models/` |
-| `link-integrity` | the inline link-check bash block from `ci.yml` |
-| `test` (PR suite) | `pytest tests/ --strict-markers -m "ci and not benchmark" --cov=file_organizer --cov-report=xml --timeout=30 -n=auto --override-ini="addopts="` |
-| diff-cover gate | `diff-cover coverage.xml --compare-branch=origin/main --fail-under=80` |
-| `test-full` | drop sharding: `pytest tests/ -m "not benchmark and not e2e" --cov=file_organizer -n=auto --override-ini="addopts="` |
-| `coverage-gate` | `coverage report --fail-under=93` then `interrogate -v src/ --fail-under 95` |
-| `test-integration` | `pytest tests/ -m integration --cov-branch --cov-fail-under=72.0 --override-ini="addopts="` then `python scripts/coverage/check-integration-floors.py` |
-| `test-benchmark` | `pytest tests/ -m benchmark --benchmark-only --override-ini="addopts="` |
-| `playwright` | loop `--browser chromium|firefox|webkit` over `pytest tests/playwright/ ...` |
+## Record and reproduce results
 
-Drop or adapt (not real checks):
+Keep the `PASS` lines and pytest summary with the PR, including the tested
+SHA. The command stops at the first failed install, import or test. Rerun
+that check on the same commit to diagnose it, then retest after fixing it.
+If the PR changes, record the new SHA. Local runs do not create GitHub checks.
 
-- **Sharding / artifacts** — local coverage files are on disk; `coverage combine` reads
-  them directly, no upload/download needed.
-- **Codecov** — drop (it is `fail_ci_if_error: false` in CI anyway).
-- **`GITHUB_TOKEN` + PR-comment / benchmark-baseline-comparison** — PR-only advisory,
-  needs real GitHub; skip locally.
-
-You already have ~70% of this in `scripts/dev/pre-commit-validation.sh` — reuse it.
-
-Add a `make ci` target that calls `scripts/local-ci.sh`, and a git `pre-push` hook so
-nothing broken reaches GitHub.
-
----
-
-## Phase 2 — macOS jobs (run natively on your Mac)
-
-### `ci-full.yml › test-macos`
-
-Same venv as Phase 0 (Python 3.12), then:
+To capture the complete log and preserve the exit status in Bash or Zsh, run
 
 ```bash
-PYTHONUTF8=1 pytest tests/ --strict-markers --timeout=30 -n=auto \
-  --override-ini="addopts=" -m "ci or smoke"
+set -o pipefail
+./scripts/check-macos.sh all 2>&1 | tee "${TMPDIR:-/tmp}/mac-$(git rev-parse --short HEAD).log"
 ```
 
-### `build.yml` macOS legs (pyinstaller)
+## Hosted verification
+
+For a clean hosted Mac run, select **Actions → macOS compatibility → Run
+workflow** and choose a branch or tag. The equivalent GitHub CLI command is
 
 ```bash
-pip install -e ".[desktop,dev]" pyinstaller
-python scripts/build.py --clean      # CLI executable
-python scripts/build.py --desktop    # desktop executable
+gh workflow run macos.yml --ref main
 ```
 
-**Architecture catch:** GitHub builds both `macos-latest` (arm64) and
-`macos-15-intel` (x86_64). On Apple Silicon a native build only produces arm64.
-To keep the Intel artifact, either cross-build under an x86_64 Python
-(`arch -x86_64 …` with an x86_64 Homebrew Python) or keep one Intel runner.
-No extra system libraries are needed on macOS (the apt packages in `build.yml`
-are Linux-only, for pywebview).
+The workflow runs the same script with one Python version per job. Each
+extras job installs the five groups sequentially in separate environments.
+A release tag starts this check alongside the existing build and publishing
+workflows. It does not publish artifacts or block PyPI automatically. Review
+the result before publishing the draft GitHub Release.
 
----
+A missing runner is different from a failed test. Inspect the job annotations
+and steps before diagnosing a queue timeout. Retry a release check on the same
+tag using manual dispatch. Do not treat a failure after steps started as a
+capacity issue.
 
-## Phase 3 — Windows jobs (needs Windows)
+## Other platforms and checks
 
-`ci-full.yml › test-windows` and the `build.yml` Windows leg cannot run on a Mac
-with build parity. Pick one:
+- [CI](.github/workflows/ci.yml) owns Linux PR tests, coverage and browser
+  checks. Run `bash scripts/dev/pre-commit-validation.sh` for local guardrails.
+- [CI Full Matrix](.github/workflows/ci-full.yml) runs Linux and Windows
+  daily and on manual dispatch. Windows runs the portable suite without xdist.
+- [Extras Matrix](.github/workflows/ci-extras.yml) checks Linux installs for
+  relevant PRs and weekly. [Deep Python Probe](.github/workflows/python-probe.yml)
+  runs on Linux and Windows weekly, on probe changes and on manual dispatch.
+- `scripts/run-local-ci.sh --list` lists additional developer tasks. Its
+  pyenv matrix is separate from the Mac release matrix. Docker and `act`
+  exercise Linux behavior on a Mac.
 
-### Option A (recommended) — Spare Windows PC as a free self-hosted runner
-
-1. On the Windows machine install Python 3.12 + Git.
-2. In the repo: **Settings → Actions → Runners → New self-hosted runner**, choose
-   Windows, follow the register/configure commands, run it as a service.
-3. In `ci-full.yml`/`build.yml`, change the Windows job `runs-on: windows-latest`
-   → `runs-on: [self-hosted, windows]`.
-4. Workflows now run unchanged on your hardware — zero hosted minutes.
-
-### Option B — Windows VM on the Mac (UTM/Parallels)
-
-Good enough to run *tests*, but on Apple Silicon you get Windows-on-ARM:
-tests run under x86 emulation, while a pyinstaller build produces an **ARM64**
-artifact, not the x86_64 one GitHub ships. Use for test validation, not release builds.
-
-### Windows-specific dependency notes (keep these)
-
-- Same deps: Python 3.12, `pip install -e ".[dev,search]"`, NLTK downloads,
-  `PYTHONUTF8=1`.
-- **Omit `-n=auto`** on Windows — xdist worker shutdown sends `CTRL_C_EVENT` and
-  fails an otherwise-green run. The `ci/smoke` subset is small enough that
-  parallelism adds no benefit:
-
-  ```bat
-  set PYTHONUTF8=1
-  pytest tests/ --strict-markers --timeout=30 --override-ini="addopts=" -m "ci or smoke"
-  ```
-
-- Build leg: `pip install -e ".[desktop,dev]" pyinstaller`, then `python scripts/build.py`
-  produces `.exe` files (x86_64 on a real `windows-latest`-class machine).
-
----
-
-## Phase 4 — Fix branch protection (do this or merges block forever)
-
-GitHub branch protection lists the required status checks. If hosted runners stop
-reporting, those checks never go green and **every merge is blocked**. Choose:
-
-- **If you self-host** (Phases 1–3 via self-hosted runners): checks still report —
-  leave protection as is.
-- **If you gate purely locally**: remove the required-status-check rule and rely on
-  the `pre-push` hook + `make ci` as the gate. Update the repository's branch
-  protection settings to match reality.
-
----
-
-## Phase 5 (optional) — `act` for occasional full-fidelity Linux reruns
-
-To reproduce a Linux CI failure exactly:
-
-```bash
-act pull_request -j lint            # run a single job
-act pull_request                    # run the PR event
-# pass secrets when a step needs them:
-act pull_request --secret GITHUB_TOKEN=<token>
-```
-
-Needs Docker + large runner images. The `gh api` PR-comment and artifact steps
-won't fully work (they need real GitHub). Use occasionally, not for daily feedback.
-
----
-
-## What to run, when
-
-- **Before every push** (fast): `pre-commit run --all-files` + `make ci` (Phase 1).
-- **Before a PR merge**: Phase 1 full + macOS subset (Phase 2 test-macos).
-- **Before a release tag**: Phase 2 + Phase 3 build legs to produce all artifacts.
-- **Reproducing a specific CI failure**: `act` (Phase 5) or the self-hosted runner.
-
-## Coverage thresholds to preserve (from current config)
-
-- PR diff coverage: **≥80%** of changed lines (`diff-cover --fail-under=80`).
-- Full-suite line coverage: **≥93%** (`coverage report --fail-under=93`).
-- Docstring coverage: **≥95%** (`interrogate --fail-under 95`).
-- Integration combined line+branch floor: **≥72.0%** (`--cov-fail-under=72.0`).
-- Default `pyproject.toml` addopts gate: **≥95%** (overridden in job-specific runs).
+See the [CI matrix](docs/developer/ci-matrix.md) for job ownership. When
+changing versions or extras, update the Mac script, workflow and
+[workflow tests](tests/ci/test_workflows.py) together.

@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   # Linux full-suite (6 shards, Python 3.11–3.14) — same shard split as ci.yml push jobs.
-  # macOS and Windows run the portable ci/smoke subset only.
+  # Windows runs the portable ci/smoke subset only.
 
   test-linux-full:
     name: "Test Linux (shard ${{ matrix.shard }}, py${{ matrix.python-version }})"
@@ -85,32 +85,6 @@ jobs:
         run: |
           coverage combine .coverage.shard-*
           coverage report --fail-under=93
-
-  test-macos:
-    name: Test macOS (Python 3.12)
-    runs-on: macos-latest
-    timeout-minutes: 20
-    env:
-      PYTHONUTF8: "1"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          # fetch-depth: 0 so the tests/ci guardrails in the ci/smoke subset can
-          # resolve origin/main for their changed-files diff (a shallow checkout
-          # leaves it unreachable on PR branches).
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
-        with:
-          python-version: "3.12"
-          cache: pip
-      - name: Install dependencies
-        # search extra (rank-bm25, scikit-learn) is required by @pytest.mark.ci tests
-        # in TestBM25Index, TestVectorIndexRecall, TestHybridRetriever, and TestSemanticSearch.
-        run: pip install -e ".[dev,search]"
-      - name: Run tests
-        # CI Full's cross-platform contract: validate the portable ci/smoke subset on macOS.
-        run: pytest tests/ --strict-markers --timeout=30 -n=auto --override-ini="addopts=" -m "ci or smoke"
 
   test-windows:
     name: Test Windows (Python 3.12)

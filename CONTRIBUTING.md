@@ -164,38 +164,25 @@ add it to `.pre-commit-config.yaml` or `tests/ci`, then let this script invoke i
 
 ---
 
-### Quick Check (recommended before every push)
+### Local macOS checks
+
+From a trusted checkout, commit your changes and run the Mac checks on that
+commit. The [local CI plan](LOCAL_CI_PLAN.md) covers prerequisites, individual
+extras, native probes and recording results.
 
 ```bash
-# Fastest — tests on Python 3.12 only (~2 min)
-./scripts/test-local-matrix.sh --quick
+./scripts/check-macos.sh smoke
+./scripts/check-macos.sh all
 ```
 
-### Full Matrix (recommended before opening a PR)
-
-```bash
-# Full CI mirror — Python 3.11/3.12 (~10 min)
-./scripts/test-local-matrix.sh
-```
-
-### Individual Checks
-
-```bash
-# Python matrix only
-./scripts/test-local-matrix.sh --python
-
-# Lint only
-ruff check src/
-
-# Type check
-mypy src/file_organizer/ --strict
-```
+The first command runs the portable tests. The second adds five isolated
+package installs. For the full release matrix, run `./scripts/check-macos.sh full`.
 
 ### Full CI in Docker with `act` (ubuntu-latest parity)
 
 [`act`](https://github.com/nektos/act) runs the actual `.github/workflows/*.yml` files inside
 Docker containers that mirror `ubuntu-latest`. This catches platform-specific bugs that
-`test-local-matrix.sh` misses (e.g., `st_birthtime` on macOS vs `st_mtime` on Linux).
+`check-macos.sh` misses (e.g., `st_birthtime` on macOS vs `st_mtime` on Linux).
 
 **Prerequisites**: Docker Desktop running locally (~2 GB disk for the ubuntu-latest image on
 first run).
@@ -228,43 +215,18 @@ act pull_request
 
 The `.actrc` file in the project root pins the Docker image and architecture automatically.
 
-**`act` vs `test-local-matrix.sh`**:
-
-| | `act` | `test-local-matrix.sh` |
-|--|-------|------------------------|
-| OS parity | ubuntu-latest in Docker | Host OS (macOS/Windows) |
-| Workflow sync | Uses actual YAML — stays in sync | Must be updated manually |
-| Speed | Slower (Docker overhead) | Faster (native execution) |
-| Dependencies | Docker Desktop required | pyenv only |
-| Offline | Needs Docker images cached | Works fully offline |
-
----
-
 ## What the CI Runs
 
-### Workflow ownership
+| Workflow | Triggers | Coverage |
+|----------|----------|----------|
+| `ci.yml` | PRs and pushes to main or epic branches | Linux PR suites on Python 3.11 and 3.14, push suites on 3.11 through 3.14 with six shards each, browser checks and coverage |
+| `ci-full.yml` | Daily at 06:00 UTC and manual | Linux shards and the Windows Python 3.12 portable tests |
+| `ci-extras.yml` | Relevant PRs and weekly | Linux installs and imports |
+| `python-probe.yml` | Probe changes, weekly and manual | Linux and Windows native compatibility |
+| `macos.yml` | Release tags matching `v*` and manual | Mac smoke tests, isolated installs and native compatibility |
+| `security.yml` | PRs and weekly | Dependency audit, Bandit, CodeQL and Checkov |
 
-| Workflow | File | Triggers | What it runs |
-|----------|------|----------|-------------|
-| **CI** | `.github/workflows/ci.yml` | push to `main`, PRs | Lint; PR suite (Python 3.11, ci marker); push suite (4 shards × Python 3.11+3.12, `not benchmark and not e2e`); coverage-gate job; benchmark-only lane; Rust desktop checks |
-| **CI Full Matrix** | `.github/workflows/ci-full.yml` | daily (06:00 UTC), manual | Linux full-suite (4 shards × Python 3.11+3.12) + coverage gate; macOS + Windows cross-platform (Python 3.12, ci/smoke markers) |
-| **Security** | `.github/workflows/security.yml` | weekly (Monday), PRs | pip-audit + bandit + CodeQL |
-
-**Rule**: each check lives in exactly one workflow.
-
-- `ci.yml` is the *fast-path gate*: runs on PRs and pushes to `main`.
-  - **PR test lane**: Python 3.11+3.12, `ci` marker only (~2 400 tests), diff-coverage gate
-  - **Push to main**: 4 parallel shards × Python 3.11+3.12, each ~4 000 tests with
-    `timeout-minutes: 20`; a separate `coverage-gate` job merges `.coverage` artifacts
-    and enforces the 93% floor. Sharding prevents the GC-finaliser hang that occurred
-    when all 17 000+ tests shared 2 xdist workers in a single job.
-  - benchmark-only lane runs without xdist (`--benchmark-only`)
-- `ci-full.yml` is the *breadth gate*: runs daily and includes the same 4-shard Linux
-  full-suite run plus macOS and Windows cross-platform validation.
-- `security.yml` owns all security tooling.
-
-`scripts/test-local-matrix.sh` mirrors the Python matrix locally on the host OS.
-`act` mirrors the full workflow inside Docker for ubuntu-latest parity.
+See the [CI matrix](docs/developer/ci-matrix.md) for individual checks.
 
 ## Guardrail Ownership
 

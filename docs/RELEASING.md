@@ -14,7 +14,9 @@ artifact-bearing Linux binaries or the CHANGELOG-sourced notes.
 5. Commit the version and changelog changes.
 6. Create and push the annotated tag printed by `cut_release.py`.
 7. Wait for `.github/workflows/build.yml` to create the draft GitHub Release.
-8. Inspect the draft release assets and notes before publishing.
+8. Review the separate macOS compatibility run for the tag. To retry it,
+   run `gh workflow run macos.yml --ref vX.Y.Z` with the actual tag.
+9. Inspect the draft release assets and notes before publishing.
 
 ## Ownership
 

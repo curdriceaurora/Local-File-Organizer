@@ -22,9 +22,8 @@ jobs:
       matrix:
         include:
           # Linux-only: we ship binaries (CLI + desktop + AppImage) for Linux
-          # only. macOS and Windows are supported and CI-verified — the full
-          # suite runs on those OSes in ci-full.yml plus the python-probe
-          # matrix — but their unsigned executables carry Gatekeeper/SmartScreen
+          # only. macos.yml verifies release tags and ci-full.yml tests
+          # Windows. Unsigned executables carry Gatekeeper/SmartScreen
           # friction, so those platforms install via pip/pipx instead.
           - os: ubuntu-latest
             platform: linux

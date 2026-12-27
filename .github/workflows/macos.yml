@@ -1,0 +1,42 @@
+name: macOS compatibility
+
+# Match the release tag convention in build.yml and release.yml. Routine
+# checks run on a trusted local checkout via scripts/check-macos.sh.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS ${{ matrix.suite }} (Python ${{ matrix.python }})
+    runs-on: macos-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {suite: smoke, python: '3.12'}
+          - {suite: extras, python: '3.12'}
+          - {suite: extras, python: '3.13'}
+          - {suite: extras, python: '3.14'}
+          - {suite: deep, python: '3.11'}
+          - {suite: deep, python: '3.13'}
+          - {suite: deep, python: '3.14'}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Run macOS checks
+        env:
+          SUITE: ${{ matrix.suite }}
+          VERSION: ${{ matrix.python }}
+        run: bash scripts/check-macos.sh "$SUITE" "$VERSION"

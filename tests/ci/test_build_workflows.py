@@ -21,7 +21,7 @@ def test_build_workflow_is_linux_only() -> None:
 
     macOS/Windows are supported but not built here — their unsigned executables
     carry Gatekeeper/SmartScreen friction, so those platforms install via
-    pip/pipx. Compatibility is verified by the full CI matrix instead
+    pip/pipx. Compatibility is verified by separate workflows
     (see test_macos_and_windows_verified_in_ci).
     """
     content = _read_workflow("build.yml")
@@ -34,9 +34,10 @@ def test_build_workflow_is_linux_only() -> None:
 
 
 def test_macos_and_windows_verified_in_ci() -> None:
-    """macOS and Windows compatibility must stay covered by the full CI matrix."""
+    """macOS and Windows compatibility must stay covered by compatibility workflows."""
     ci_full = _read_workflow("ci-full.yml")
-    assert "macos-latest" in ci_full
+    assert "macos-latest" in _read_workflow("macos.yml")
+    assert "macos-latest" not in ci_full
     assert "windows-latest" in ci_full
 
 

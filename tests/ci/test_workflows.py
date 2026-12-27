@@ -664,27 +664,16 @@ class TestCIFullWorkflow:
             job, jobs["coverage-gate"], "daily-coverage-", "test-linux-full"
         )
 
-    def test_ci_full_platform_jobs_do_not_collect_coverage(self, workflow: dict[str, Any]) -> None:
-        """Ensure macOS and Windows platform jobs do not collect coverage.
-
-        Coverage reporting is owned by ci.yml (Linux 3.12 job) to keep
-        a single authoritative source.
-        """
-        jobs = workflow.get("jobs", {})
-        for job_name in ("test-macos", "test-windows"):
-            assert job_name in jobs, (
-                f"Expected '{job_name}' job in CI Full workflow — "
-                "platform jobs must be present for cross-OS coverage"
-            )
-            job = jobs[job_name]
-            steps = job.get("steps", [])
-            for step in steps:
-                if not isinstance(step, dict):
-                    continue
-                run_cmd = step.get("run", "")
-                assert "--cov" not in run_cmd, (
-                    f"{job_name} must not collect coverage — coverage owned by ci.yml"
-                )
+    def test_ci_full_windows_smoke(self, workflow: dict[str, Any]) -> None:
+        """Daily Windows checks keep the portable suite on Python 3.12."""
+        job = workflow["jobs"]["test-windows"]
+        assert job["runs-on"] == "windows-latest"
+        steps = job["steps"]
+        setup = next(step for step in steps if "actions/setup-python" in step.get("uses", ""))
+        assert setup["with"]["python-version"] == "3.12"
+        runs = " ".join(step.get("run", "") for step in steps)
+        assert "ci or smoke" in runs
+        assert "--cov" not in runs
 
     def test_ci_full_no_frontend_placeholder_jobs(self, workflow: dict[str, Any]) -> None:
         """Verify frontend placeholder jobs were removed (#369).
@@ -700,39 +689,6 @@ class TestCIFullWorkflow:
         assert "frontend-e2e" not in jobs, (
             "frontend-e2e placeholder was removed in #369 (E2E deferred in #393)"
         )
-
-    def test_ci_full_has_macos_job(self, workflow: dict[str, Any]) -> None:
-        """Verify CI Full includes a macOS runner (issue #370)."""
-        jobs = workflow.get("jobs", {})
-        assert "test-macos" in jobs, "CI Full should have a 'test-macos' job (issue #370)"
-        macos_job = jobs["test-macos"]
-        assert macos_job.get("runs-on") == "macos-latest", "macOS job must use macos-latest runner"
-
-    def test_ci_full_has_windows_job(self, workflow: dict[str, Any]) -> None:
-        """Verify CI Full includes a Windows runner (issue #371)."""
-        jobs = workflow.get("jobs", {})
-        assert "test-windows" in jobs, "CI Full should have a 'test-windows' job (issue #371)"
-        windows_job = jobs["test-windows"]
-        assert windows_job.get("runs-on") == "windows-latest", (
-            "Windows job must use windows-latest runner"
-        )
-
-    def test_ci_full_platform_jobs_use_python_312(self, workflow: dict[str, Any]) -> None:
-        """Verify macOS and Windows jobs use Python 3.12 only (issue #387 cost constraint)."""
-        jobs = workflow.get("jobs", {})
-        for job_name in ("test-macos", "test-windows"):
-            assert job_name in jobs, f"Expected {job_name} job in CI Full workflow"
-            job = jobs[job_name]
-            steps = job.get("steps", [])
-            for step in steps:
-                if not isinstance(step, dict):
-                    continue
-                uses = step.get("uses", "")
-                if isinstance(uses, str) and "actions/setup-python" in uses:
-                    python_version = step.get("with", {}).get("python-version")
-                    assert python_version == "3.12", (
-                        f"{job_name} must use Python 3.12 only per issue #387 cost constraint"
-                    )
 
     def test_ci_full_has_concurrency(self, workflow: dict[str, Any]) -> None:
         """Verify CI Full workflow has concurrency settings to cancel stale runs."""
@@ -1007,11 +963,11 @@ class TestExtrasMatrixWorkflow:
         return load_workflow("ci-extras.yml")
 
     def test_linux_matrix_covers_migration_pythons(self, workflow: dict[str, Any]) -> None:
-        """Verify the Linux extras job installs on 3.14 (PR) and 3.12-3.14 (push/schedule).
+        """Verify the Linux extras job installs on 3.14 (PR) and 3.12-3.14 (schedule).
 
         #1786: the matrix is now a dynamic fromJSON expression so PRs only
-        pay for the newest Python, while push-to-main and the weekly schedule
-        run still cover the full 3.12-3.14 migration range.
+        pay for the newest Python, while the weekly schedule
+        still covers the full 3.12-3.14 migration range.
         """
         job = workflow["jobs"]["install-extra"]
         matrix = job["strategy"]["matrix"]
@@ -1023,7 +979,7 @@ class TestExtrasMatrixWorkflow:
             f"install-extra python-version must select 3.14-only for the PR lane, got {python_version!r}"
         )
         assert '["3.12", "3.13", "3.14"]' in python_version, (
-            f"install-extra python-version must select 3.12-3.14 for push/schedule lanes, got {python_version!r}"
+            f"install-extra python-version must select 3.12-3.14 for scheduled runs, got {python_version!r}"
         )
         assert "pull_request" in python_version, (
             f"install-extra python-version must gate the slim lane on pull_request event, got {python_version!r}"
@@ -1043,34 +999,6 @@ class TestExtrasMatrixWorkflow:
             "install-extra must include the llama extra — it is the cmake build probe"
         )
 
-    def test_macos_lane_covers_darwin_extras(self, workflow: dict[str, Any]) -> None:
-        """Verify the Darwin lane exists and exercises what Linux cannot.
-
-        The mlx extra is Darwin-only by environment marker, so the Linux
-        matrix silently skips it; torch/opencv/h5py/netCDF4 also ship
-        separate macOS wheels that must not be assumed from Linux results.
-        """
-        job = workflow["jobs"].get("install-extra-macos")
-        assert job is not None, "ci-extras must keep the macOS lane (install-extra-macos)"
-        assert job["runs-on"] == "macos-latest"
-        matrix = job["strategy"]["matrix"]
-        python_version = matrix["python-version"]
-        assert isinstance(python_version, str), (
-            f"install-extra-macos python-version must be a dynamic expression string, got {python_version!r}"
-        )
-        assert '["3.14"]' in python_version, (
-            f"install-extra-macos python-version must select 3.14-only for the PR lane, got {python_version!r}"
-        )
-        assert '["3.12", "3.13", "3.14"]' in python_version, (
-            f"install-extra-macos python-version must select 3.12-3.14 for push/schedule lanes, got {python_version!r}"
-        )
-        assert "pull_request" in python_version, (
-            f"install-extra-macos python-version must gate the slim lane on pull_request event, got {python_version!r}"
-        )
-        assert "mlx" in matrix["extra"], (
-            "install-extra-macos must include mlx — no other lane can exercise it"
-        )
-
     def test_extras_required_aggregation_job(self, workflow: dict[str, Any]) -> None:
         """Extras required aggregation job provides a stable branch-protection target (#1786)."""
         jobs = workflow["jobs"]
@@ -1080,9 +1008,42 @@ class TestExtrasMatrixWorkflow:
         job = jobs["extras-required"]
         assert "always()" in job.get("if", ""), "extras-required must use if: always()"
         needs = job.get("needs", [])
-        assert "install-extra" in needs and "install-extra-macos" in needs, (
-            f"extras-required must depend on both matrix jobs, got {needs}"
-        )
+        assert needs == ["install-extra"]
+        assert "install-extra-macos" not in jobs
+        assert "pull_request" in workflow["concurrency"]["cancel-in-progress"]
+
+
+@pytest.mark.unit
+class TestMacOSWorkflow:
+    def test_only_release_tags_and_dispatch_can_use_hosted_macs(self) -> None:
+        mac = load_workflow("macos.yml")
+        triggers = get_triggers(mac)
+        assert set(triggers) == {"push", "workflow_dispatch"}
+        assert triggers["push"] == {"tags": ["v*"]}
+        assert mac["permissions"] == {"contents": "read"}
+        for path in WORKFLOWS_DIR.glob("*.y*ml"):
+            if path.name != "macos.yml":
+                for name, job in load_workflow(path.name)["jobs"].items():
+                    for field in ("runs-on", "strategy"):
+                        assert "macos" not in str(job.get(field)).lower(), (path, name)
+
+    def test_release_matrix_matches_local_checks(self) -> None:
+        job = load_workflow("macos.yml")["jobs"]["macos"]
+        assert job["runs-on"] == "macos-latest"
+        assert job["strategy"]["fail-fast"] is False
+        entries = job["strategy"]["matrix"]["include"]
+        assert {(entry["suite"], entry["python"]) for entry in entries} == {
+            ("smoke", "3.12"),
+            *(("extras", version) for version in ("3.12", "3.13", "3.14")),
+            *(("deep", version) for version in ("3.11", "3.13", "3.14")),
+        }
+        step = job["steps"][-1]
+        assert step["env"] == {"SUITE": "${{ matrix.suite }}", "VERSION": "${{ matrix.python }}"}
+        assert step["run"] == 'bash scripts/check-macos.sh "$SUITE" "$VERSION"'
+        script = (PROJECT_ROOT / "scripts/check-macos.sh").read_text()
+        assert "mlx audio video scientific dedup" in script
+        assert "ci or smoke" in script
+        assert "scripts/ci/deep-python-probe.sh" in script
 
 
 @pytest.mark.unit
@@ -1104,12 +1065,14 @@ class TestDeepPythonProbeWorkflow:
             "python-probe.yml depends on scripts/probe_python_support.py"
         )
 
-    def test_matrix_covers_all_platforms_and_pythons(self, workflow: dict[str, Any]) -> None:
-        """Verify the probe runs on all three OSes and migration Pythons."""
+    def test_matrix_covers_linux_windows_and_migration_pythons(
+        self, workflow: dict[str, Any]
+    ) -> None:
+        """Routine native probes run on Linux and Windows."""
         job = workflow["jobs"]["deep-probe"]
         matrix = job["strategy"]["matrix"]
-        assert matrix["os"] == ["ubuntu-latest", "macos-latest", "windows-latest"], (
-            f"deep-probe must cover all three OSes, got {matrix['os']}"
+        assert matrix["os"] == ["ubuntu-latest", "windows-latest"], (
+            f"deep-probe must cover Linux and Windows, got {matrix['os']}"
         )
         assert matrix["python-version"] == ["3.11", "3.13", "3.14"], (
             f"deep-probe must cover 3.11 (baseline), 3.13, 3.14 — got {matrix['python-version']}"
@@ -1125,6 +1088,8 @@ class TestDeepPythonProbeWorkflow:
         """Verify all three evidence stages exist: probes, numpy tests, bundle."""
         steps = workflow["jobs"]["deep-probe"]["steps"]
         runs = " ".join(step.get("run") or "" for step in steps)
+        assert "bash scripts/ci/deep-python-probe.sh" in runs
+        runs = (PROJECT_ROOT / "scripts/ci/deep-python-probe.sh").read_text()
         assert "scripts/probe_python_support.py" in runs, (
             "deep-probe must run the functional probe script"
         )
@@ -1146,6 +1111,7 @@ class TestDeepPythonProbeWorkflow:
         )
         for event in ("pull_request", "push"):
             paths = (triggers.get(event) or {}).get("paths", [])
+            assert "scripts/ci/deep-python-probe.sh" in paths
             assert "scripts/probe_python_support.py" in paths, (
                 f"deep-probe {event} trigger must be scoped to the probe kit paths"
             )

@@ -11,6 +11,10 @@ on:
   schedule:
     - cron: "0 7 * * 1"  # Weekly on Monday at 07:00 UTC, after the Security workflow
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -35,7 +39,7 @@ jobs:
           - desktop
           - llama  # sdist-only upstream: this is the real cmake build probe (#882)
           - eval  # langextract evaluation tooling (scripts/langextract_eval)
-    steps: &install-extra-steps
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
@@ -47,29 +51,10 @@ jobs:
       - name: Smoke-import the package
         run: python -c "import file_organizer; print('import OK')"
 
-  # Darwin lane: validates wheel coverage that the Linux matrix cannot see —
-  # the mlx extra is Darwin-only by marker, and the media/scientific extras
-  # ship separate macOS wheels (torch, opencv, h5py, netCDF4) that must not
-  # be assumed from Linux results (#882).
-  install-extra-macos:
-    name: "Extra ${{ matrix.extra }} macOS (py${{ matrix.python-version }})"
-    runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.14"]') || fromJSON('["3.12", "3.13", "3.14"]') }}
-        extra:
-          - mlx
-          - audio
-          - video
-          - scientific
-          - dedup
-    steps: *install-extra-steps
-
   extras-required:
     name: Extras required
     if: always()
-    needs: [install-extra, install-extra-macos]
+    needs: [install-extra]
     runs-on: ubuntu-latest
     steps:
       - name: Check extras results
