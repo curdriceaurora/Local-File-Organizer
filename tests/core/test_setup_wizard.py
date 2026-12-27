@@ -699,6 +699,8 @@ class TestWizardResult:
 class TestEnvProvider:
     """Setup honors FO_PROVIDER instead of requiring Ollama."""
 
+    pytestmark = [pytest.mark.unit, pytest.mark.ci]
+
     def _detect(self, monkeypatch, endpoint, *, probe_endpoint=True):
         monkeypatch.setenv("FO_PROVIDER", "openai")
         monkeypatch.setenv("FO_OPENAI_BASE_URL", "http://lm.local:1234/v1")
