@@ -18,8 +18,7 @@
 | Integration coverage gate | ci.yml | always |
 | Benchmark suite | ci.yml | only when benchmark files change² |
 | **PR required** | ci.yml | always — aggregation gate for branch protection |
-| Extra … (py3.14) × 11 Linux | ci-extras.yml | path-filtered: pyproject.toml, src/, workflow, install script |
-| Extra … macOS (py3.14) × 5 | ci-extras.yml | same path filter |
+| Extra … (py3.14) × 12 Linux | ci-extras.yml | path-filtered: pyproject.toml, src/, workflow, install script |
 | **Extras required** | ci-extras.yml | always (when workflow triggers) |
 | Conformance suite | conformance.yml | always |
 | Check Markdown Links | docs-link-check.yml | always |
@@ -37,7 +36,7 @@
 
 ## Push-to-main checks
 
-All PR checks plus:
+The main CI workflow expands test coverage on push. The separate Extras Matrix runs on relevant PRs and on its weekly schedule.
 
 | Job | Workflow | Notes |
 |-----|----------|-------|
@@ -46,17 +45,26 @@ All PR checks plus:
 | Unit coverage floor gate | ci.yml | dedicated unit-only `pytest -m unit` run |
 | Benchmark suite | ci.yml | always — uploads baseline artifact |
 | Playwright E2E (all 3 browsers) | ci.yml | always on push |
-| Extras Matrix (3.12–3.14 × all extras) | ci-extras.yml | full Python matrix on push |
 
 ## Scheduled / full-matrix checks
 
 | Job | Workflow | Schedule |
 |-----|----------|----------|
-| Extras Matrix (3.12–3.14 × all extras) | ci-extras.yml | Monday 07:00 UTC |
+| Extras Matrix (3.12–3.14 × 12 Linux extras) | ci-extras.yml | Monday 07:00 UTC |
 | Security scans | security.yml | Monday 06:00 UTC |
-| CI Full Matrix (Linux shards + macOS + Windows) | ci-full.yml | daily 06:00 UTC |
-| Deep Python Probe | python-probe.yml | weekly |
+| CI Full Matrix (Linux shards + Windows) | ci-full.yml | daily 06:00 UTC |
+| Deep Python Probe (Linux and Windows) | python-probe.yml | Monday 08:00 UTC |
 | Mutation Pilot | mutation.yml | daily 04:00 UTC |
+
+## macOS compatibility
+
+Run `./scripts/check-macos.sh all` locally on a trusted commit for the Python
+3.12 smoke suite and five Python 3.14 installs. Use `full` to include the
+broader compatibility checks. See `LOCAL_CI_PLAN.md` in the repository root.
+
+Only `macos.yml` requests hosted Mac runners. Release tags matching `v*` and
+manual dispatch run smoke on 3.12, isolated extras on 3.12–3.14, and native
+probes on 3.11, 3.13 and 3.14. These jobs run independently of publishing.
 
 ## Branch protection
 
@@ -67,7 +75,7 @@ individual matrix-generated names. Adding or removing a Python version or
 optional extra no longer requires a branch-protection settings update.
 
 The `Extras required` job in `ci-extras.yml` serves the same role for the
-extras workflow.
+Linux extras workflow.
 
 ## How to add a Python version or extra
 
@@ -80,4 +88,5 @@ extras workflow.
 ```bash
 gh workflow run ci-full.yml
 gh workflow run python-probe.yml
+gh workflow run macos.yml
 ```
