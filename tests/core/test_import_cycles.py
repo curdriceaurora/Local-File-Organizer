@@ -9,6 +9,9 @@ eagerly loaded ``smart_suggestions`` / ``text_processor``, which import
 ``import file_organizer.models`` raised ``ImportError``. It only worked when
 something imported ``file_organizer.config`` or ``file_organizer.services`` first.
 
+Starting from cli.main or core.plan also exposed a cycle through config.methodology,
+which imports OrganizationMethodology before organize_options finishes loading.
+
 Each import runs in a fresh interpreter so modules already loaded by other tests
 in this process cannot mask the cycle.
 """
@@ -36,6 +39,8 @@ _SRC_ROOT = Path(__file__).resolve().parents[2] / "src"
         "import file_organizer; import file_organizer.models.base",
         "import file_organizer.models.text_model",
         "import file_organizer.core.organize_options",
+        "import file_organizer.core.plan",
+        "import file_organizer.cli.main",
     ],
 )
 def test_cold_import_succeeds(code: str) -> None:
