@@ -965,3 +965,66 @@ class TestWizardRun:
         assert result.success is True
         assert result.config is not None
         assert result.config.models.text_model == "llama3:8b"
+
+
+@pytest.mark.parametrize(
+    ("reachable", "models", "expected_error"),
+    [
+        (True, ["configured"], None),
+        (True, [], "No models"),
+        (True, ["other"], "not served"),
+        (False, [], "offline"),
+    ],
+)
+def test_env_provider_setup_without_ollama(monkeypatch, reachable, models, expected_error):
+    from file_organizer.core.backend_detector import EndpointStatus
+    from file_organizer.core.setup_wizard import SetupWizard, WizardMode
+
+    url = "http://localhost:1234/v1"
+    monkeypatch.setenv("FO_PROVIDER", "openai")
+    monkeypatch.setenv("FO_OPENAI_BASE_URL", url)
+    monkeypatch.setenv("FO_OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("FO_OPENAI_MODEL", "configured")
+    monkeypatch.setenv("FO_OPENAI_VISION_MODEL", "vision")
+    endpoint = EndpointStatus(url, reachable, models, None if reachable else "offline")
+    with (
+        patch(_HW_TARGET, return_value=_make_hardware()),
+        patch(_OLLAMA_TARGET, return_value=_make_ollama_status(running=False)),
+        patch(
+            "file_organizer.core.setup_wizard.detect_openai_endpoint", return_value=endpoint
+        ) as probe,
+    ):
+        wizard = SetupWizard(mode=WizardMode.POWER_USER)
+        caps = wizard.detect_capabilities()
+        config = wizard.generate_config(caps, {"framework": "ollama", "text_model": "other"})
+        valid, errors = wizard.validate_config(config)
+
+    probe.assert_called_once_with(url, "test-key")
+    assert config.models.framework == "openai"
+    assert config.models.text_model == "configured"
+    assert config.models.vision_model == "vision"
+    if expected_error is None:
+        assert valid, errors
+    else:
+        assert not valid
+        assert any(expected_error in error for error in errors)
+
+
+@pytest.mark.parametrize("provider", ["mlx", "llama_cpp"])
+def test_local_provider_needs_model_path(monkeypatch, provider):
+    from file_organizer.core.setup_wizard import SetupWizard, WizardMode
+
+    key = f"FO_{provider.upper()}_MODEL_PATH"
+    monkeypatch.setenv("FO_PROVIDER", provider)
+    monkeypatch.delenv(key, raising=False)
+    with (
+        patch(_HW_TARGET, return_value=_make_hardware()),
+        patch(_OLLAMA_TARGET, return_value=_make_ollama_status(running=False)),
+    ):
+        wizard = SetupWizard(mode=WizardMode.QUICK_START)
+        caps = wizard.detect_capabilities()
+        config = wizard.generate_config(caps)
+        valid, errors = wizard.validate_config(config)
+
+    assert not valid
+    assert any(key in error for error in errors)

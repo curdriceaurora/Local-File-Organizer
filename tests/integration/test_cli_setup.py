@@ -32,6 +32,7 @@ def _make_capabilities(
 ) -> MagicMock:
     """Build a minimal SystemCapabilities mock that the CLI reads."""
     caps = MagicMock()
+    caps.provider = "ollama"
     caps.hardware.gpu_type.value = "none"
     caps.hardware.gpu_name = None
     caps.hardware.vram_gb = 0.0
@@ -318,6 +319,32 @@ class TestSetupRunSaveDeclined:
 
 
 class TestSetupRunPowerUser:
+    def test_env_model_is_not_replaced_by_a_prompt(self) -> None:
+        caps = _make_capabilities(models=[_make_installed_model()])
+        caps.provider = "openai"
+        caps.provider_text_model = "configured"
+        caps.endpoint_status.reachable = True
+        caps.endpoint_status.models = ["other", "configured"]
+        with (
+            patch("file_organizer.cli.setup.SetupWizard") as factory,
+            patch("file_organizer.cli.setup.prompt_choice", return_value="none") as choice,
+            patch("typer.prompt", return_value="0.5"),
+        ):
+            wizard = factory.return_value
+            wizard.detect_capabilities.return_value = caps
+            wizard.generate_config.return_value = _make_config(
+                framework="openai", text_model="configured"
+            )
+            wizard.validate_config.return_value = (True, [])
+            result = runner.invoke(setup_app, ["run", "--mode", "power-user", "--dry-run"])
+
+        assert result.exit_code == 0, result.output
+        choice.assert_called_once()
+        assert "methodology" in choice.call_args.args[0]
+        settings = wizard.generate_config.call_args.args[1]
+        assert settings["framework"] == "openai"
+        assert "text_model" not in settings
+
     def test_power_user_prompts_and_saves(self) -> None:
         model = _make_installed_model()
         caps = _make_capabilities(ollama_running=True, models=[model])
