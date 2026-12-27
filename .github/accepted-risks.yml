@@ -8,4 +8,11 @@
 # version; the gate will then start failing again if the same id
 # resurfaces (e.g. a regression), which is the intended behavior.
 
-risks: []
+risks:
+  - package: pillow
+    vulnerability_id: CVE-2026-137940
+    tracking_issue: https://github.com/curdriceaurora/Local-File-Organizer/issues/1822
+    reason: >-
+      No patched release is available as of 2026-12-27. Project code does not
+      use the affected ImageMath division or modulo operations. Reassess by
+      2027-01-10 or before adding ImageMath usage. Remove when a fix ships.
