@@ -1,11 +1,64 @@
 # Local CI on macOS
 
-Run [the Mac checks](scripts/check-macos.sh) from a trusted checkout before
-merging a change that affects macOS. GitHub runs the Linux and Windows checks
+The maintainer's Mac runs an **optional** `macOS / Local` status for eligible
+pull requests. Check the latest commit for a result before merging a change
+that affects macOS. If the status is missing, use the
+[manual checks](scripts/check-macos.sh) from a trusted checkout. GitHub runs the Linux and Windows checks
 on their usual triggers. Only a release tag matching `v*` or a manual run of
 [macOS compatibility](.github/workflows/macos.yml) requests hosted Mac runners.
 
-## Quick start
+## Optional Mac agent
+
+A per-user `launchd` agent polls GitHub at login and every two minutes while
+the Mac is awake and the user is logged in. It processes one job at a time.
+It runs `all` for open, non-draft PRs targeting main that the repository owner
+opened from this same repository. Forks and bot PRs are excluded. Never move
+unreviewed code to an eligible branch to trigger this check.
+
+The agent fetches the PR ref into temporary storage, verifies its SHA and
+checks out that revision inside a restricted macOS process. The job gets
+a disposable home and separate agent caches. GitHub credentials stay with
+the controller. Tests have network access for package downloads and local
+services. This setup is for trusted code only.
+
+The agent posts pending and final commit statuses. It checks for a changed
+head or closed PR during execution and stops obsolete work. Updates queue
+a new run. An offline Mac can leave a status pending or absent until the
+next poll. A missing result is not a pass. The status is advisory during the
+pilot and does not change merge requirements.
+
+On the first idle poll after Monday 09:00 local time the agent runs `full`
+on main. Weekly results stay in local logs. The agent is installed separately
+from the repository and does not update itself from PRs.
+
+### Operator commands on the configured Mac
+
+```bash
+agent="$HOME/Library/Application Support/LFO-Mac-CI"
+label=com.curdriceaurora.lfo-mac-ci
+domain="gui/$(id -u)"
+launchctl print "$domain/$label"
+tail -n 20 "$agent/agent.log"
+ls -lt "$agent/logs"
+```
+
+Between polls, `state = not running` with exit code 0 is normal. Check the
+job log for the PR number and full SHA. Logs are retained for 30 days.
+After diagnosing a failure, request another run of the current head
+(replace 123 with the PR number).
+
+```bash
+touch "$agent/retry-123"
+launchctl kickstart "$domain/$label"
+```
+
+To pause until the next login, wait for active work to finish and run
+`launchctl bootout "$domain/$label"`. To resume now, run
+`launchctl bootstrap "$domain" "$HOME/Library/LaunchAgents/$label.plist"`.
+For a longer pause use `launchctl disable "$domain/$label"` before bootout
+and `launchctl enable "$domain/$label"` before bootstrapping again.
+
+## Manual quick start
 
 Use an Apple Silicon Mac with Git and [uv](https://docs.astral.sh/uv/).
 Install Xcode Command Line Tools and CMake for native builds. The first run
@@ -39,15 +92,15 @@ someone else's branch locally.
 
 `full` runs smoke on 3.12, extras on 3.12, 3.13 and 3.14, and deep probes on
 3.11, 3.13 and 3.14. The deep probes build llama.cpp and can take considerably
-longer than the routine checks. Run the weekly sweep on demand. No background
-service or persistent self-hosted runner is required.
+longer than the routine checks. Contributors can run any check directly
+without installing the agent.
 
 ## Record and reproduce results
 
 Keep the `PASS` lines and pytest summary with the PR, including the tested
 SHA. The command stops at the first failed install, import or test. Rerun
 that check on the same commit to diagnose it, then retest after fixing it.
-If the PR changes, record the new SHA. Local runs do not create GitHub checks.
+If the PR changes, record the new SHA. Manual script runs do not post a status.
 
 To capture the complete log and preserve the exit status in Bash or Zsh, run
 
