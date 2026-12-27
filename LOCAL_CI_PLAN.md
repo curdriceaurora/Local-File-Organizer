@@ -19,7 +19,8 @@ git rev-parse HEAD
 ```
 
 The script tests **committed HEAD**. Commit the changes you intend to test
-first. It prints the commit SHA, macOS version and architecture, creates a
+first. The command stops if the script itself differs from HEAD. It prints
+the commit SHA, macOS version and architecture, creates a
 detached temporary worktree, and installs each check into a fresh virtual
 environment. It cleans up on exit. Your checkout and active environment stay
 in place. A worktree does not sandbox code. Review changes before running

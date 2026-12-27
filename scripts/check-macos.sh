@@ -27,8 +27,13 @@ case "$mode:${2-}" in
     esac ;;
 esac
 [[ $(uname -s) == Darwin ]] || { echo "macOS required" >&2; exit 2; }
+driver=$(git hash-object --no-filters "$0")
 cd "$(git rev-parse --show-toplevel)"
 sha=$(git rev-parse HEAD)
+if [[ $driver != "$(git rev-parse "$sha:scripts/check-macos.sh")" ]]; then
+  echo "Mac check script differs from HEAD. Commit or restore it before testing." >&2
+  exit 2
+fi
 echo "Testing committed HEAD $sha on macOS $(sw_vers -productVersion) $(uname -m)"
 if [[ -n $(git status --porcelain) ]]; then
   echo "Uncommitted and untracked files are excluded." >&2
