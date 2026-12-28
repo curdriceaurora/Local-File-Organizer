@@ -7,11 +7,11 @@ get_category_keywords, get_category_directory, load_config.
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 import yaml
 
+from file_organizer.methodologies.para import config as config_module
 from file_organizer.methodologies.para.categories import (
     CategorizationResult,
     PARACategory,
@@ -276,89 +276,45 @@ class TestLoadConfig:
         # Should return defaults
         assert cfg.auto_categorize is True
 
-    def test_load_config_none_uses_defaults(self) -> None:
-        """When config_path is None and no default files exist, returns defaults."""
-        with patch(
-            "file_organizer.methodologies.para.config._get_para_config_dir",
-            return_value=Path("/") / "nonexistent" / "dir",
-        ):
-            cfg = load_config(None)
-            assert cfg.auto_categorize is True
+    def test_load_config_bundled_defaults(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The bundled file is used when there are no user or working-directory overrides."""
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(config_module, "_get_para_config_dir", lambda: tmp_path / "user")
+        bundled = Path(config_module.__file__).with_name("default_config.yaml")
+        data = yaml.safe_load(bundled.read_text(encoding="utf-8"))
+        expected = KeywordPatterns(**data["keyword_patterns"])
+        assert expected != config_module.DEFAULT_CONFIG.keyword_patterns
+        assert load_config(None).keyword_patterns == expected
 
-    def test_load_config_finds_default_file(self, tmp_path: Path) -> None:
-        """When config_path is None, searches standard locations."""
-        data = {"project_dir": "Found"}
-        config_file = tmp_path / "para_config.yaml"
-        with open(config_file, "w") as f:
-            yaml.dump(data, f)
+    @pytest.fixture
+    def config_locations(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> tuple[Path, Path, Path]:
+        """Isolate the search paths without changing the source filename seen by coverage."""
+        user_dir = tmp_path / "user"
+        user_dir.mkdir()
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(config_module, "_get_para_config_dir", lambda: user_dir)
+        bundled = tmp_path / "default_config.yaml"
+        monkeypatch.setattr(config_module, "_DEFAULT_CONFIG_PATH", bundled)
+        return user_dir / "para_config.yaml", tmp_path / "para_config.yaml", bundled
 
-        with patch(
-            "file_organizer.methodologies.para.config._get_para_config_dir",
-            return_value=tmp_path,
-        ):
-            cfg = load_config(None)
-            assert cfg.project_dir == "Found"
+    @pytest.mark.parametrize("first", [0, 1, 2], ids=["user", "cwd", "bundled"])
+    def test_load_config_search_order(
+        self, config_locations: tuple[Path, Path, Path], first: int
+    ) -> None:
+        """The first existing file wins even when lower-priority files also exist."""
+        for path in config_locations[first:]:
+            path.write_text(yaml.safe_dump({"project_dir": str(path)}), encoding="utf-8")
 
-    def test_load_config_finds_cwd_default_file(self, tmp_path: Path) -> None:
-        """When config_path is None, checks cwd as fallback."""
-        data = {"area_dir": "CWD_Areas"}
-        config_file = tmp_path / "para_config.yaml"
-        with open(config_file, "w") as f:
-            yaml.dump(data, f)
+        assert load_config(None).project_dir == str(config_locations[first])
 
-        with (
-            patch(
-                "file_organizer.methodologies.para.config._get_para_config_dir",
-                return_value=Path("/") / "nonexistent" / "dir",
-            ),
-            patch("file_organizer.methodologies.para.config.Path.cwd", return_value=tmp_path),
-        ):
-            cfg = load_config(None)
-            assert cfg.area_dir == "CWD_Areas"
-
-    def test_load_config_finds_module_default_file(self, tmp_path: Path) -> None:
-        """When config_path is None, checks module directory as last resort."""
-        data = {"resource_dir": "Module_Resources"}
-        config_file = tmp_path / "default_config.yaml"
-        with open(config_file, "w") as f:
-            yaml.dump(data, f)
-
-        # Mock the module's __file__ path to be in tmp_path
-        import file_organizer.methodologies.para.config as config_module
-
-        with (
-            patch(
-                "file_organizer.methodologies.para.config._get_para_config_dir",
-                return_value=Path("/") / "nonexistent" / "dir",
-            ),
-            patch(
-                "file_organizer.methodologies.para.config.Path.cwd",
-                return_value=Path("/") / "nowhere",
-            ),
-            patch.object(config_module, "__file__", str(tmp_path / "config.py")),
-        ):
-            cfg = load_config(None)
-            assert cfg.resource_dir == "Module_Resources"
-
-    def test_load_config_all_paths_missing(self) -> None:
-        """When all default paths are missing, returns DEFAULT_CONFIG."""
-        import file_organizer.methodologies.para.config as config_module
-
-        with (
-            patch(
-                "file_organizer.methodologies.para.config._get_para_config_dir",
-                return_value=Path("/") / "nonexistent1",
-            ),
-            patch(
-                "file_organizer.methodologies.para.config.Path.cwd",
-                return_value=Path("/") / "nonexistent2",
-            ),
-            patch.object(config_module, "__file__", "/nonexistent3/config.py"),
-        ):
-            cfg = load_config(None)
-            # Should return DEFAULT_CONFIG
-            assert cfg.auto_categorize is True
-            assert cfg.project_dir == "Projects"
+    def test_load_config_all_paths_missing(self, config_locations: tuple[Path, Path, Path]) -> None:
+        """Return the built-in defaults when no YAML file exists."""
+        assert not any(path.exists() for path in config_locations)
+        assert load_config(None) is config_module.DEFAULT_CONFIG
 
     def test_get_para_config_dir_lazy_import(self) -> None:
         """_get_para_config_dir performs lazy import to avoid circular deps."""
