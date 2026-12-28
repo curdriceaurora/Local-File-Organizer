@@ -20,6 +20,7 @@ from file_organizer.config.defaults import DEFAULT_OLLAMA_URL, DEFAULT_TEXT_MODE
 from .categories import PARACategory
 
 logger = logging.getLogger(__name__)
+_DEFAULT_CONFIG_PATH = Path(__file__).with_name("default_config.yaml")
 
 
 @dataclass
@@ -333,7 +334,7 @@ def load_config(config_path: Path | None = None) -> PARAConfig:
         possible_paths = [
             _get_para_config_dir() / "para_config.yaml",
             Path.cwd() / "para_config.yaml",
-            Path(__file__).parent / "default_config.yaml",
+            _DEFAULT_CONFIG_PATH,
         ]
 
         for path in possible_paths:
