@@ -283,8 +283,10 @@ class TestLoadConfig:
         monkeypatch.chdir(tmp_path)
         monkeypatch.setattr(config_module, "_get_para_config_dir", lambda: tmp_path / "user")
         bundled = Path(config_module.__file__).with_name("default_config.yaml")
-        assert bundled.is_file()
-        assert load_config(None) == PARAConfig.load_from_yaml(bundled)
+        data = yaml.safe_load(bundled.read_text(encoding="utf-8"))
+        expected = KeywordPatterns(**data["keyword_patterns"])
+        assert expected != config_module.DEFAULT_CONFIG.keyword_patterns
+        assert load_config(None).keyword_patterns == expected
 
     @pytest.fixture
     def config_locations(
