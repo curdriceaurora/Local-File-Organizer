@@ -68,7 +68,7 @@ This command installs these packages:
 - `faster-whisper>=1.0.0`
 - `torch>=2.1.0`
 - `mutagen>=1.47.0`
-- `tinytag>=1.10.0`
+- `tinytag>=2.3.0,<3.0`
 - `pydub>=0.25.0`
 
 ### Verify Installation

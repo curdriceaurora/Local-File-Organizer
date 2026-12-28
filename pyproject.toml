@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=84.1.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -205,7 +205,7 @@ audio = [
     "faster-whisper~=1.0",
     "torch~=2.1",  # GPU acceleration for audio transcription
     "mutagen~=1.47",  # Audio metadata extraction
-    "tinytag>=1.10,<3.0",  # Lightweight audio metadata fallback
+    "tinytag>=2.3.0,<3.0",  # Lightweight audio metadata fallback
     "pydub>=0.25.0",  # 0.x — unstable API, keep >=; Audio manipulation
     # pydub 0.25.x imports stdlib `audioop`, removed in Python 3.13 (PEP 594);
     # audioop-lts is the PSF-blessed shim that restores it on 3.13+.
