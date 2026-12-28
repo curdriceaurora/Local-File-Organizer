@@ -24,7 +24,7 @@ If applicable, add screenshots to help explain your problem.
 
 **Desktop (please complete the following information):**
  - OS: [e.g. iOS]
- - Python Version: [e.g. 3.11.0]
+ - Python Version: [e.g. 3.11.5]
  - Version of Local-File-Organizer [e.g. 2.0.0-beta.1]
 
 **Additional context**

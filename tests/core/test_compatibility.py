@@ -1,9 +1,9 @@
 """
-Compatibility test suite for Python 3.11+ support validation.
+Compatibility test suite for Python 3.11.5+ support validation.
 
 Validates that all patterns used in the codebase work correctly on Python
-3.11 and later. This suite is designed to be run under tox against Python
-3.11+ interpreters.
+3.11.5 and later. This suite is designed to be run under tox against Python
+3.11.5+ interpreters.
 
 Test areas:
 - ``from __future__ import annotations`` behavior

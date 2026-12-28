@@ -62,7 +62,7 @@ File Organizer processes more than 48 file formats. These include:
 
 ## System Requirements
 
-- **Python**: Version 3.11 or higher
+- **Python**: Version 3.11.5 or higher
 - **RAM**: 8 GB minimum (16 GB recommended)
 - **Storage**: Approximately 10 GB for AI models
 - **Ollama**: Latest version for local operation
