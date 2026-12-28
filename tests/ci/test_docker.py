@@ -54,7 +54,7 @@ class TestDockerfile:
     def test_dockerfile_uses_slim_base(self, dockerfile_content: str) -> None:
         """Verify Dockerfile uses slim base image for smaller size."""
         assert "slim" in dockerfile_content.lower(), (
-            "Dockerfile should use a slim base image (e.g., python:3.11-slim)"
+            "Dockerfile should use a slim base image (e.g., python:3.14-slim)"
         )
 
     def test_dockerfile_has_non_root_user(self, dockerfile_content: str) -> None:

@@ -6,6 +6,10 @@ This guide covers deploying File Organizer to production environments using Dock
 
 ## Docker Deployment
 
+The production builder and runtime use `python:3.14-slim`. The development
+image uses `python:3.14` with the audio and video extras. Installations
+outside Docker still support Python 3.11.5 and newer.
+
 ### Docker Compose Setup
 
 Create a `docker-compose.yml` file:

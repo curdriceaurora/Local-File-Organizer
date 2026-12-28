@@ -146,8 +146,8 @@ def get_image_size_estimate(dockerfile_path: str | Path) -> int:
     layer caching.
 
     Estimates are based on typical compressed image sizes:
-    - python:3.11-slim: ~150MB
-    - python:3.11: ~900MB
+    - python:3.14-slim: ~150MB
+    - python:3.14: ~900MB
     - Alpine-based images: ~50MB
     - Each apt-get install package: ~10-50MB average
     - Python pip packages: ~5-20MB average per package
@@ -172,10 +172,12 @@ def get_image_size_estimate(dockerfile_path: str | Path) -> int:
     base_sizes: dict[str, int] = {
         "python:3.11-slim": 150 * 1024 * 1024,  # ~150MB
         "python:3.12-slim": 150 * 1024 * 1024,
+        "python:3.14-slim": 150 * 1024 * 1024,
         "python:3.10-slim": 150 * 1024 * 1024,
         "python:3.9-slim": 150 * 1024 * 1024,
         "python:3.11": 900 * 1024 * 1024,  # ~900MB
         "python:3.12": 900 * 1024 * 1024,
+        "python:3.14": 900 * 1024 * 1024,
         "python:3.10": 900 * 1024 * 1024,
         "python:3.9": 900 * 1024 * 1024,
         "alpine": 5 * 1024 * 1024,  # ~5MB
