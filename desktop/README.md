@@ -54,7 +54,7 @@ The server thread is a daemon so it is torn down automatically when
 
 ## Prerequisites
 
-- Python 3.11 or higher
+- Python 3.11.5 or higher
 - [Ollama](https://ollama.com/) installed and running
 - `pip install -e ".[desktop,web,dev]"`
 

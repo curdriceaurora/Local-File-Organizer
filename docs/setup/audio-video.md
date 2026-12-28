@@ -28,7 +28,7 @@ Audio transcription changes speech to text. The system uses Whisper models. This
 
 | Component | Requirement | Notes |
 |-----------|------------|-------|
-| **Python** | 3.11 or newer | Required |
+| **Python** | 3.11.5 or newer | Required |
 | **FFmpeg** | Latest | Required |
 | **RAM** | 4 to 8 GB | Depends on model size |
 | **Storage** | 1 to 10 GB | For downloaded models |
@@ -440,7 +440,7 @@ All features operate locally with OpenCV and PySceneDetect. The system does not 
 
 | Component | Requirement | Notes |
 |-----------|------------|-------|
-| **Python** | 3.11 or newer | Required |
+| **Python** | 3.11.5 or newer | Required |
 | **OpenCV** | 4.8.0 or newer | Required |
 | **FFmpeg** | Latest | Recommended for metadata |
 | **RAM** | 2 to 4 GB | Depends on video resolution |

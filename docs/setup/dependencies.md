@@ -4,7 +4,7 @@ This document shows the dependency matrix for installation extras in `pyproject.
 
 ## Base requirements
 
-- Python 3.11 or newer
+- Python 3.11.5 or newer
 - Ollama (for the default local provider mode)
 - Recommended resources: 8 GB RAM minimum, 16 GB preferred, 10 GB storage for local models
 

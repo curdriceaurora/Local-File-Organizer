@@ -50,7 +50,7 @@ Read the [Deployment Guide](admin/deployment.md) for more Docker setup data.
 **Best for**: Quick tests and simple deployments
 
 **Requirements**:
-- Install Python 3.11 or higher.
+- Install Python 3.11.5 or higher.
 - Install and start Ollama.
 - Have 4GB or more of available disk space.
 
@@ -74,7 +74,7 @@ Read the [Installation Guide](admin/installation.md) for more options.
 **Best for**: Users who want a native window.
 
 **Requirements**:
-- Install Python 3.11 or higher.
+- Install Python 3.11.5 or higher.
 - Install and start Ollama.
 - Linux only: run `sudo apt-get install -y libgirepository1.0-dev gir1.2-webkit2-4.1`
 
@@ -110,7 +110,7 @@ Read the [Desktop App Guide](desktop-app.md) for installation options and config
 **Best for**: Development and customization
 
 **Requirements**:
-- Install Python 3.11 or higher.
+- Install Python 3.11.5 or higher.
 - Install Git.
 - Install Ollama.
 - Install development tools (C compiler).
@@ -140,7 +140,7 @@ file-organizer serve
 - **CPU**: 2-core processor
 - **RAM**: 8 GB
 - **Storage**: 10 GB (for AI models)
-- **Python**: 3.11+
+- **Python**: 3.11.5+
 - **Ollama**: Latest version
 
 ### Recommended Requirements

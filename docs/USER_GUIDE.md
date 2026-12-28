@@ -23,7 +23,7 @@ Do you prefer a browser? Start with the [Web UI Quick Start](web-ui/getting-star
 
 ### Prerequisites
 
-- You must install Python 3.11 or higher.
+- You must install Python 3.11.5 or higher.
 - You must install and start [Ollama](https://ollama.ai/).
 - You must have 8 GB RAM minimum. We recommend 16 GB.
 - You must have 10 GB disk space for AI models.

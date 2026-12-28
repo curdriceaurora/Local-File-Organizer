@@ -11,7 +11,8 @@ authors = [
 ]
 readme = "README.md"
 license = {text = "MIT OR Apache-2.0"}
-requires-python = ">=3.11"
+# Soup Sieve 4 requires 3.11.5, including for the optional EPUB parser.
+requires-python = ">=3.11.5"
 keywords = ["file-management", "ai", "organization", "local-llm", "privacy"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
@@ -41,7 +42,7 @@ dependencies = [
     # numpy 1.26.4 is the last release with cp311 wheels but has none for 3.13+;
     # numpy 2.1+ is required for Python 3.13, 2.3+ for 3.14, and opencv-python
     # >=4.13 requires numpy>=2. Floor matches scipy>=1.17's own floor (1.26.4).
-    # Capped <2.5 while requires-python is >=3.11: numpy 2.5 dropped 3.11 AND
+    # Capped <2.5 while supporting Python 3.11: numpy 2.5 dropped 3.11 AND
     # its stubs use PEP 695 `type` statements, which mypy rejects under
     # python_version = "3.11" (our floor). numpy 2.4.x ships cp311-cp314
     # wheels, so one version still covers the whole support matrix.
@@ -153,7 +154,7 @@ dev = [
     "mypy>=1.19,<1.20",  # 1.20.x compiled build flakily INTERNAL-ERRORs (crashes on exit after clean analysis) in the lint hook, ~75% of CI runs (#1509 raised it into 1.20.x); pin below until upstream fix
     "types-PyYAML~=6.0",
     "ruff==0.17.8",  # exact pin: CI installs via pip, not uv.lock, so ranges drift
-    "black>=23.12,<27.0",
+    "black>=26.10.1,<27.0",
     "isort~=9.0",
     "pre-commit~=4.6",
     "codespell~=2.2",
@@ -249,8 +250,7 @@ build = [
 docs = [
     "mkdocs~=1.5",
     "mkdocs-material~=9.5",
-    "pymdown-extensions~=12.0; python_full_version < '3.11.5'",
-    "pymdown-extensions~=14.0; python_full_version >= '3.11.5'",
+    "pymdown-extensions~=14.0",
     "mkdocs-minify-plugin>=0.8.0",  # 0.x — unstable API, keep >=
     "mkdocstrings[python]>=0.24.0",  # 0.x — unstable API, keep >=
 ]

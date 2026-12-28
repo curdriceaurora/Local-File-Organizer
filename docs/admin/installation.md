@@ -6,7 +6,7 @@ This guide covers practical installation paths for operators and administrators.
 
 ## Minimum requirements
 
-- Python 3.11+
+- Python 3.11.5+
 - 8 GB RAM (16 GB recommended)
 - ~10 GB free storage for local models
 - Ollama for default local provider mode

@@ -9,6 +9,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 import pytest
+from packaging.specifiers import SpecifierSet
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 PYPROJECT = PROJECT_ROOT / "pyproject.toml"
@@ -101,10 +102,16 @@ class TestPackageMetadata:
         )
         assert has_license, "No license information found"
 
-    def test_python_requires_set(self) -> None:
+    def test_python_minimum_supports_patched_soupsieve(self) -> None:
         data = _load_pyproject()
         requires = data.get("project", {}).get("requires-python", "")
-        assert requires, "project.requires-python is missing"
+        versions = SpecifierSet(requires)
+        assert "3.11.4" not in versions
+        assert "3.11.5" in versions
+        lock = tomllib.loads((PROJECT_ROOT / "uv.lock").read_text(encoding="utf-8"))
+        assert SpecifierSet(lock["requires-python"]) == versions
+        copies = [pkg["version"] for pkg in lock["package"] if pkg["name"] == "soupsieve"]
+        assert copies and all(version in SpecifierSet(">=4.0") for version in copies)
 
     def test_classifiers_present(self) -> None:
         data = _load_pyproject()

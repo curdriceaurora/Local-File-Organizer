@@ -2,7 +2,7 @@
 Shared test fixtures and configuration for the file_organizer test suite.
 
 Provides version-aware fixtures and skip markers for multi-version testing.
-Requires Python 3.11+.
+Requires Python 3.11.5+.
 """
 
 from __future__ import annotations
