@@ -6,6 +6,8 @@ External boundaries (Redis) use the in-memory fallback — no mocks needed.
 
 from __future__ import annotations
 
+import secrets
+
 import pytest
 from fastapi import FastAPI
 from sqlalchemy import create_engine
@@ -32,7 +34,7 @@ def _make_app(tmp_path) -> tuple[TestClient, ApiSettings]:
 
     settings = ApiSettings(
         auth_enabled=True,
-        auth_jwt_secret="integration-test-secret",
+        auth_jwt_secret=secrets.token_hex(32),
         auth_db_path=str(tmp_path / "unused.db"),
         auth_login_rate_limit_enabled=False,
         auth_bootstrap_admin=True,
@@ -197,7 +199,7 @@ class TestRateLimiterIntegration:
 
         settings = ApiSettings(
             auth_enabled=True,
-            auth_jwt_secret="rl-integration-secret",
+            auth_jwt_secret=secrets.token_hex(32),
             auth_db_path=str(tmp_path / "unused.db"),
             auth_login_rate_limit_enabled=True,
             auth_login_max_attempts=3,

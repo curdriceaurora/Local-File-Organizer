@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -32,7 +33,7 @@ def _build_app(db_session: Session) -> tuple[FastAPI, TestClient]:  # noqa: C901
     settings = ApiSettings(
         environment="test",
         auth_enabled=True,
-        auth_jwt_secret="test-secret-key",
+        auth_jwt_secret=secrets.token_hex(32),
         auth_access_token_minutes=15,
         auth_refresh_token_minutes=10080,
         auth_bootstrap_admin=True,
