@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import json
 from pathlib import Path
@@ -117,3 +118,31 @@ def test_missing_accepted_risks_file_treats_as_empty(tmp_path: Path) -> None:
     missing_risks = tmp_path / "does-not-exist.yml"
 
     assert gate.run_gate(audit_json, missing_risks) == []
+
+
+def test_pillow_exception_requires_no_imagemath_use() -> None:
+    """Reassess #1822 before using ImageMath while the exception is active."""
+    root = _SCRIPT.parents[2]
+    risks = gate._load_accepted_risks(root / ".github" / "accepted-risks.yml")
+    if ("pillow", "CVE-2026-137940") not in risks:
+        return
+
+    for directory in ("src", "scripts"):
+        for path in (root / directory).rglob("*.py"):
+            source = path.read_text(encoding="utf-8")
+            if "ImageMath" not in source and "_imagingmath" not in source:
+                continue
+            for node in ast.walk(ast.parse(source)):
+                if isinstance(node, (ast.Import, ast.ImportFrom)):
+                    names = [alias.name for alias in node.names]
+                    if isinstance(node, ast.ImportFrom) and node.module:
+                        names.append(node.module)
+                elif isinstance(node, ast.Attribute):
+                    names = [node.attr]
+                elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    names = [node.value]
+                else:
+                    continue
+                assert not any(
+                    name.split(".")[-1] in {"ImageMath", "_imagingmath"} for name in names
+                ), f"Reassess Pillow exception #1822 before using ImageMath in {path}:{node.lineno}"
