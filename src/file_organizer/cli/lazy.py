@@ -144,7 +144,8 @@ class LazyCommandProxy(typer.core.TyperGroup):
         Returns:
             list[str]: The list of remaining/unconsumed arguments after parsing.
         """
-        return self._load().parse_args(ctx, args)
+        remaining: list[str] = self._load().parse_args(ctx, args)
+        return remaining
 
     def get_params(self, ctx: Context) -> list[Parameter]:
         """Delegate parameter retrieval to the lazily-loaded command.
@@ -152,7 +153,8 @@ class LazyCommandProxy(typer.core.TyperGroup):
         Returns:
             list[click.Parameter]: The parameters defined by the underlying command.
         """
-        return self._load().get_params(ctx)
+        params: list[Parameter] = self._load().get_params(ctx)
+        return params
 
     def list_commands(self, ctx: Context) -> list[str]:
         """Return the subcommand names from the loaded command when that command implements a group interface.

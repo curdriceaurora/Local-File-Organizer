@@ -7,6 +7,8 @@ drain/rollback semantics.
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import threading
 from typing import Any
 from unittest.mock import MagicMock
@@ -24,6 +26,24 @@ from file_organizer.models.registry import (
 # ---------------------------------------------------------------------------
 # Domain registry tests
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.ci
+@pytest.mark.unit
+@pytest.mark.parametrize("domain", ["text", "vision", "audio"])
+def test_domain_can_be_imported_before_registry(domain: str) -> None:
+    """Each catalogue must initialize even when the facade has not been imported."""
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            f"import file_organizer.models.{domain}_registry; "
+            "from file_organizer.models.registry import AVAILABLE_MODELS, ModelInfo; "
+            "assert AVAILABLE_MODELS and all(isinstance(m, ModelInfo) for m in AVAILABLE_MODELS)",
+        ],
+        check=True,
+        timeout=20,
+    )
 
 
 @pytest.mark.ci

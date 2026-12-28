@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from file_organizer.config.defaults import DEFAULT_VISION_MODEL
-from file_organizer.models.registry import ModelInfo
+from file_organizer.models.model_info import ModelInfo
 
 
 @dataclass

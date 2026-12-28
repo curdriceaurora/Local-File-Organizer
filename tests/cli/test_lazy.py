@@ -43,6 +43,18 @@ def test_load_caches_result_across_calls() -> None:
     assert first is second is real_command
 
 
+def test_proxy_delegates_parsing_and_parameters() -> None:
+    """The proxy preserves the backing command's argument and parameter types."""
+    option = click.Option(["--name"])
+    command = click.Command("real", params=[option])
+    proxy = LazyCommandProxy("real", "fake.module.path", "real_cmd", "help")
+    with patch.object(proxy, "_load", return_value=command):
+        ctx = click.Context(command, allow_extra_args=True)
+        assert option in proxy.get_params(ctx)
+        assert proxy.parse_args(ctx, ["--name", "example", "extra"]) == ["extra"]
+        assert ctx.params["name"] == "example"
+
+
 class _TrackingCommand(click.Command):
     """Track help-width limits passed by LazyTyperGroup.format_commands."""
 
