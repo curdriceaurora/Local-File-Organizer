@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from file_organizer.config.defaults import DEFAULT_TEXT_MODEL, DEFAULT_TEXT_MODEL_LARGE
-from file_organizer.models.registry import ModelInfo
+from file_organizer.models.model_info import ModelInfo
 
 
 @dataclass
