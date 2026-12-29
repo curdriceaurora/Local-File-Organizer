@@ -73,11 +73,11 @@ class TestDockerfileStructure:
             "Dockerfile should have a 'runtime' stage"
         )
 
-    def test_dockerfile_uses_python_311_slim(self, dockerfile_content: str) -> None:
-        """Verify Dockerfile uses python:3.11-slim base image."""
-        assert "python:3.11-slim" in dockerfile_content, (
-            "Dockerfile should use python:3.11-slim base image"
-        )
+    def test_dockerfile_uses_python_314_slim(self, dockerfile_content: str) -> None:
+        """Verify both production stages and the published base label."""
+        bases = re.findall(r"^FROM\s+(\S+)", dockerfile_content, re.MULTILINE)
+        assert bases == ["python:3.14-slim", "python:3.14-slim"]
+        assert 'org.opencontainers.image.base.name="python:3.14-slim"' in dockerfile_content
 
     def test_dockerfile_builder_installs_build_deps(self, dockerfile_content: str) -> None:
         """Verify builder stage installs build dependencies."""
@@ -201,7 +201,7 @@ class TestDockerfileDev:
         ]
         assert len(from_lines) >= 1
         # The dev image should use full python (not slim) for dev tools
-        assert "python:3.11" in from_lines[0], "Dev Dockerfile should use python:3.11 base image"
+        assert from_lines[0].split()[1] == "python:3.14"
 
     def test_dockerfile_dev_includes_dev_tools(self, dockerfile_dev_content: str) -> None:
         """Verify dev Dockerfile installs development tools."""
@@ -475,7 +475,7 @@ class TestValidateDockerfile:
     def test_validate_detects_no_user(self, tmp_path: Path) -> None:
         """Verify detection of missing USER instruction."""
         df = tmp_path / "Dockerfile"
-        df.write_text("FROM python:3.11-slim\nRUN echo hello\n")
+        df.write_text("FROM python:3.14-slim\nRUN echo hello\n")
         issues = validate_dockerfile(df)
         assert any("root" in i.lower() or "USER" in i for i in issues)
 
@@ -483,7 +483,7 @@ class TestValidateDockerfile:
         """Verify detection of apt-get update without cleanup."""
         df = tmp_path / "Dockerfile"
         df.write_text(
-            "FROM python:3.11-slim\nRUN apt-get update && apt-get install -y curl\nUSER nobody\n"
+            "FROM python:3.14-slim\nRUN apt-get update && apt-get install -y curl\nUSER nobody\n"
         )
         issues = validate_dockerfile(df)
         assert any("apt" in i.lower() and "cleanup" in i.lower() for i in issues)
@@ -554,10 +554,10 @@ class TestGetImageSizeEstimate:
     def test_estimate_slim_vs_full_base(self, tmp_path: Path) -> None:
         """Verify slim base results in smaller estimate than full base."""
         slim_df = tmp_path / "Dockerfile.slim"
-        slim_df.write_text("FROM python:3.11-slim\nRUN echo hello\n")
+        slim_df.write_text("FROM python:3.14-slim\nRUN echo hello\n")
 
         full_df = tmp_path / "Dockerfile.full"
-        full_df.write_text("FROM python:3.11\nRUN echo hello\n")
+        full_df.write_text("FROM python:3.14\nRUN echo hello\n")
 
         slim_size = get_image_size_estimate(slim_df)
         full_size = get_image_size_estimate(full_df)

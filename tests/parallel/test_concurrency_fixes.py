@@ -174,28 +174,36 @@ class TestConcurrencyFixes(unittest.TestCase):
 
     def test_timeout_does_not_deadlock_with_queued_files(self) -> None:
         """Timed-out tasks are abandoned; remaining files continue and terminate."""
-        # timeout=0.5s → saturation threshold = 2x0.5s = 1.0s.
-        # Task duration 0.8s keeps slow_3's max queue time (≈0.3s) well below 1.0s,
-        # so the saturation guard must NOT trigger — each task times out individually.
-        # Margins are deliberately wide (0.3s stuck-time vs 1.0s threshold) to
-        # absorb the thread-scheduling variance seen on macOS GitHub Actions runners.
+        paths = [Path("slow_1"), Path("slow_2"), Path("slow_3")]
+        release = {path: threading.Event() for path in paths}
+
+        # Keep each worker busy until its own timeout is reported, then free
+        # the slot promptly so the next queued task can start under load.
+        def on_result(_completed: int, _total: int, result: FileResult) -> None:
+            release[result.path].set()
+
         config = ParallelConfig(
             max_workers=1,
             timeout_per_file=0.5,
             retry_count=0,
+            progress_callback=on_result,
         )
         processor = ParallelProcessor(config=config)
-        paths = [Path("slow_1"), Path("slow_2"), Path("slow_3")]
 
-        def very_slow_task(_path: Path) -> str:
-            threading.Event().wait(timeout=0.8)
+        def very_slow_task(path: Path) -> str:
+            release[path].wait(timeout=5)
             return "done"
 
-        results = processor.process_batch(paths, very_slow_task)
+        try:
+            results = processor.process_batch(paths, very_slow_task)
+        finally:
+            for event in release.values():
+                event.set()
 
         self.assertEqual(results.total, 3)
         self.assertEqual(results.failed, 3)
         self.assertEqual(len(results.results), 3)
+        self.assertCountEqual([item.path for item in results.results], paths)
         # Each file runs and times out individually — no cascade abort.
         # With max_workers=1 and 3x0.5s timeouts, total is ~1.5s.
         self.assertLess(
