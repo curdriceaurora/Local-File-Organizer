@@ -2946,7 +2946,7 @@ wheels = [
 
 [[package]]
 name = "langextract"
-version = "1.7.0"
+version = "1.7.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "absl-py" },
@@ -2967,9 +2967,9 @@ dependencies = [
     { name = "tqdm" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e3/e7/6cf877cdd3d5d3a479c0688ff2b63c665c4319ae35ba00734c9fef36a1d2/langextract-1.7.0.tar.gz", hash = "sha256:cb6dc515583b0fdc0f9eff9dce61b2a3c7c84b0668add4dd4e7be364f4c188ba", size = 147514, upload-time = "2026-09-13T18:58:06.376Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e1/fe/2f3149ddfc05757889dd52c9bbaf6da16b68ab2a1b57921856d9a222c96d/langextract-1.7.3.tar.gz", hash = "sha256:6eac619e0d4f7b234fa409177d7c4591aad39f61ffbb2ad674efd87b62261ea4", size = 160280, upload-time = "2026-12-22T20:00:53.44Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ae/ec/2883a93872701045971ea77e30434d72556a557f188df575b154d179854c/langextract-1.7.0-py3-none-any.whl", hash = "sha256:908f8ec696ab13578cdc3862efcf1a4fda929ae426410d99e86977d50e52136d", size = 154297, upload-time = "2026-09-13T18:58:04.896Z" },
+    { url = "https://files.pythonhosted.org/packages/38/de/8863705f5381193f0c83039cbb1a3865bdf94308ee468567a728fa50481c/langextract-1.7.3-py3-none-any.whl", hash = "sha256:bdea9996871005a6c912c18c7ca1d669c33de0c3249284cc0d6a09e9f3bdaf48", size = 161725, upload-time = "2026-12-22T20:00:52.133Z" },
 ]
 
 [[package]]
@@ -3371,7 +3371,7 @@ requires-dist = [
     { name = "isort", marker = "extra == 'dev'", specifier = "~=9.0" },
     { name = "jinja2", specifier = "~=3.1" },
     { name = "jinja2", marker = "extra == 'web'", specifier = "~=3.1" },
-    { name = "langextract", marker = "extra == 'eval'", specifier = "==1.7.0" },
+    { name = "langextract", marker = "extra == 'eval'", specifier = "==1.7.3" },
     { name = "llama-cpp-python", marker = "extra == 'llama'", specifier = ">=0.2.0" },
     { name = "local-file-organizer", extras = ["archive", "audio", "build", "cad", "claude", "cloud", "dedup", "dev", "gui", "llama", "mlx", "parsers", "scientific", "search", "video", "web"], marker = "extra == 'all'" },
     { name = "loguru", specifier = ">=0.7.0" },
