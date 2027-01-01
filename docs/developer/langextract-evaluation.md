@@ -1,6 +1,6 @@
 # langextract Evaluation
 
-How we evaluate [langextract](https://pypi.org/project/langextract/) (currently 1.7.0; first evaluated at 1.1.1) as a grounded entity extractor for Local File Organizer, and what we found.
+How we evaluate [langextract](https://pypi.org/project/langextract/) (currently 1.7.3; first evaluated at 1.1.1) as a grounded entity extractor for Local File Organizer, and what we found.
 
 ---
 
@@ -14,7 +14,7 @@ This page is for maintainers deciding whether to adopt it. The harness lives in 
 
 ## Setup
 
-The `eval` extra pins `langextract==1.7.0`. It is deliberately not part of `all`.
+The `eval` extra pins `langextract==1.7.3`. It is deliberately not part of `all`.
 
 ```bash
 pip install -e ".[dev,eval]"
@@ -82,7 +82,7 @@ Metrics are defined in `scripts/langextract_eval/scoring.py`:
 
 Recorded runs (raw predictions plus reports) are committed so anyone can re-score them without a model:
 
-- `scripts/langextract_eval/results/2026-09-25-v1.7.0/`: langextract 1.7.0 (current pin)
+- `scripts/langextract_eval/results/2026-09-25-v1.7.0/`: langextract 1.7.0 (September evaluation)
 - `scripts/langextract_eval/results/2026-09-24/`: langextract 1.1.1 (first evaluation)
 
 ```bash
